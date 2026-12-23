@@ -99,3 +99,8 @@ void clear_oneshot_layer_state(oneshot_fullfillment_t state);
 // quantum/caps_word.h
 bool is_caps_word_on(void);
 void caps_word_off(void);
+
+// quantum/action_tapping.h. Only so that keymap.c still compiles here with
+// HD_FLOW_TAP_AFTER_ADAPTIVE switched on; nothing in the simulator resolves a
+// tap-hold, so it is never called.
+bool is_flow_tap_key(uint16_t keycode);

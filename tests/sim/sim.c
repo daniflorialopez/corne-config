@@ -64,6 +64,7 @@ void    send_keyboard_report(void) {}
 bool    is_caps_word_on(void) { return caps_word; }
 void    caps_word_off(void) { caps_word = false; }
 void    clear_oneshot_layer_state(oneshot_fullfillment_t state) { (void)state; }
+bool    is_flow_tap_key(uint16_t keycode) { (void)keycode; return false; }
 
 static bool is_basic(uint16_t kc) {
     return kc <= QK_BASIC_MAX;

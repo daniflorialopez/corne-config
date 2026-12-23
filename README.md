@@ -386,15 +386,43 @@ immediately holding it gives the hold action rather than auto-repeating the tap
 `_NUM`. `FLOW_TAP_TERM 150` forces a tap when you are already typing fast, which
 is most of what keeps the home-row mods usable.
 
-**Not covered by Flow Tap: the key after an adaptive key.** Flow Tap forces a
-tap only when the *previous* key was a letter, Space or one of a few punctuation
-keys. Magic, More and Arcane are none of those, so a home-row letter typed
-straight after one is decided by the tapping term and Permissive Hold alone —
-`t` Magic `e` `n`, with `n` rolled inside `e`, can come out as `th` and Gui+N.
-This was already true of Magic; the redesign makes the sequence far more
-common. The fix is one function, `is_flow_tap_key()`, and it is deliberately
-not applied: the brief asks for tap-hold behaviour to be left exactly as it is.
-Check it on the keyboard first.
+### The key after an adaptive key
+
+Flow Tap forces a tap only when the *previous* key was a letter, Space or one of
+a few punctuation keys. Magic, More and Arcane are none of those, so a home-row
+letter typed straight after one is decided by the tapping term and Permissive
+Hold alone. `t` Magic `e` `n`, with `n` pressed and released inside `e`, comes
+out as `th` and Gui+N. This was already true of Magic before the redesign; the
+redesign makes the sequence far more common. `tests/qmk` reproduces it through
+QMK's own tap-hold code, for all three keys.
+
+**An experiment for it is in the tree and switched off.** Uncommenting
+`HD_FLOW_TAP_AFTER_ADAPTIVE` in `config.h` adds one function,
+`get_flow_tap_term()`, that lets the three adaptive keys count as the preceding
+typing key. Nothing else moves:
+
+- `FLOW_TAP_TERM` stays 150 ms; the combo terms stay 55 and 45 ms.
+- The key being decided still goes through QMK's own `is_flow_tap_key()`, so
+  its hotkey exclusion holds — nothing is flow-tapped while Ctrl, Gui or left
+  Alt is down.
+- Repeat/Nav is never affected. Its tap side is `F24`, which is not a typing
+  key, so a Nav hold straight after an adaptive key works in both builds.
+
+What it costs is what a letter already costs: a hold *begun* within 150 ms of an
+adaptive key is taken for a tap. Measured the same way, in the same tests:
+
+| Straight after Magic, within 150 ms | As flashed | With the experiment | Straight after a letter, today |
+|---|---|---|---|
+| `e` with `n` rolled inside it | `th` + Gui+N | `then` | `then` |
+| `e` held on purpose as Gui, then `n` | Gui+N | `en` | `en` |
+| Space held for Sym, then `a` | `(` | space, `a` | space, `a` |
+| `R` held for Num, then `a` | `4` | `r`, `a` | `r`, `a` |
+| Repeat held for Nav, then `a` | Left | Left | Left |
+
+After 150 ms every hold works in both builds. `tests/qmk/run.sh` runs every
+event test against both, and the firmware built with the switch off is
+byte-for-byte the image from before the experiment was added. It stays off
+until it has been tried on the keyboard.
 
 ## No Calm Mode, and why
 

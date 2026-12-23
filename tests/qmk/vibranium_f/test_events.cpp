@@ -410,6 +410,57 @@ TEST_F(Events, e_right_after_magic_with_n_rolled_inside_it) {
 #endif
 }
 
+// All three adaptive keys behave alike here.
+TEST_F(Events, e_right_after_more_with_n_rolled_inside_it) {
+    type({"i", "More"});  // ich
+    down("e", 30);
+    down("n", 30);
+    up("n", 20);
+    up("e", 50);
+
+#ifdef HD_FLOW_TAP_AFTER_ADAPTIVE
+    EXPECT_EQ(text(), "ichen") << trace();
+    EXPECT_EQ(commands(), 0);
+#else
+    EXPECT_EQ(text(), "ich") << trace();  // NOT WANTED
+    EXPECT_EQ(commands(), 1);
+#endif
+}
+
+TEST_F(Events, e_right_after_arcane_with_n_rolled_inside_it) {
+    type({"d", "Arcane"});  // der
+    down("e", 30);
+    down("n", 30);
+    up("n", 20);
+    up("e", 50);
+
+#ifdef HD_FLOW_TAP_AFTER_ADAPTIVE
+    EXPECT_EQ(text(), "deren") << trace();
+    EXPECT_EQ(commands(), 0);
+#else
+    EXPECT_EQ(text(), "der") << trace();  // NOT WANTED
+    EXPECT_EQ(commands(), 1);
+#endif
+}
+
+// QMK's hotkey exclusion survives the experiment: with Ctrl already held,
+// nothing is flow-tapped, so a second modifier can still be added quickly.
+TEST_F(Events, with_ctrl_held_the_key_after_magic_is_never_flow_tapped) {
+    pause();
+    down("i", 300);  // I held: Ctrl
+    tap("Magic");    // nothing to act on
+    down("e", 30);   // E held: Gui
+    down("n", 30);
+    up("n", 20);
+    up("e", 20);
+    up("i", 60);
+
+    EXPECT_EQ(text(), "") << trace();
+    ASSERT_EQ(downs.size(), 1u) << trace();
+    EXPECT_EQ(downs[0].key, KC_N);
+    EXPECT_EQ(downs[0].mods, MOD_BIT(KC_LCTL) | MOD_BIT(KC_LGUI));
+}
+
 // The same roll straight after an ordinary letter is safe today.
 TEST_F(Events, e_right_after_a_letter_with_n_rolled_inside_it) {
     type({"t", "h"});
@@ -508,6 +559,32 @@ TEST_F(Events, sym_hold_right_after_a_letter_is_a_space_already) {
     up("Space", 50);
 
     EXPECT_EQ(text(), "th a") << trace();
+}
+
+// R/NUM and O/NUM tap as letters, so they pay the same price as Space/SYM.
+// On _NUM the A key is 4.
+TEST_F(Events, num_hold_right_after_magic) {
+    type({"t", "Magic"});
+    down("r", 30);
+    down("a", 30);
+    up("a", 20);
+    up("r", 50);
+
+#ifdef HD_FLOW_TAP_AFTER_ADAPTIVE
+    EXPECT_EQ(text(), "thra") << trace();  // the price
+#else
+    EXPECT_EQ(text(), "th4") << trace();
+#endif
+}
+
+TEST_F(Events, num_hold_right_after_a_letter_is_a_letter_already) {
+    type({"t", "h"});
+    down("r", 30);
+    down("a", 30);
+    up("a", 20);
+    up("r", 50);
+
+    EXPECT_EQ(text(), "thra") << trace();
 }
 
 TEST_F(Events, sym_hold_after_the_flow_tap_window) {

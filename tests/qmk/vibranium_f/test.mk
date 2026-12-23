@@ -5,3 +5,9 @@ COMBO_ENABLE = yes
 CAPS_WORD_ENABLE = yes
 REPEAT_KEY_ENABLE = yes
 EXTRAKEY_ENABLE = yes
+
+# tests/qmk/run.sh builds this twice: as flashed, and with the Flow Tap
+# experiment that config.h leaves commented out.
+ifeq ($(strip $(HD_VARIANT)),flow_tap)
+    OPT_DEFS += -DHD_FLOW_TAP_AFTER_ADAPTIVE
+endif
