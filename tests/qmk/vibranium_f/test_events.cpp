@@ -22,6 +22,7 @@
 #include "test_fixture.hpp"
 #include "test_keymap_key.hpp"
 
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <string>
@@ -41,6 +42,18 @@ using testing::AnyNumber;
 using testing::Invoke;
 
 namespace {
+
+// tests/qmk/run.sh builds these tests twice. Say which build this is before
+// anything runs, so that one cannot be taken for the other.
+const struct WhichBuild {
+    WhichBuild() {
+#ifdef HD_FLOW_TAP_AFTER_ADAPTIVE
+        std::puts("   Flow Tap after an adaptive key: ON, as config.h has it");
+#else
+        std::puts("   Flow Tap after an adaptive key: off, QMK's default (comparison build)");
+#endif
+    }
+} which_build;
 
 struct KeyDown {
     uint8_t key;
@@ -389,8 +402,9 @@ TEST_F(Events, then_typed_without_overlap) {
 }
 
 // T, Magic, then E with N rolled inside it -- N down and up again while E is
-// still held. Flow Tap would settle E as a tap at once, but only if the key
-// before it is a "flow tap key", and by default Magic is not one.
+// still held. Flow Tap settles E as a tap at once, but only if the key before
+// it is a "flow tap key". By QMK's default Magic is not one; config.h's
+// HD_FLOW_TAP_AFTER_ADAPTIVE makes it count.
 TEST_F(Events, e_right_after_magic_with_n_rolled_inside_it) {
     type({"t", "Magic"});
     down("e", 30);
@@ -443,7 +457,7 @@ TEST_F(Events, e_right_after_arcane_with_n_rolled_inside_it) {
 #endif
 }
 
-// QMK's hotkey exclusion survives the experiment: with Ctrl already held,
+// QMK's hotkey exclusion survives the switch: with Ctrl already held,
 // nothing is flow-tapped, so a second modifier can still be added quickly.
 TEST_F(Events, with_ctrl_held_the_key_after_magic_is_never_flow_tapped) {
     pause();
@@ -485,7 +499,7 @@ TEST_F(Events, a_deliberate_gui_hold_well_after_magic_still_works) {
     EXPECT_TRUE(saw(MOD_MASK_GUI));
 }
 
-// The price of the variant: a hold begun inside 150 ms of an adaptive key is
+// The price of the switch: a hold begun inside 150 ms of an adaptive key is
 // taken for a tap -- exactly as it already is after any letter.
 TEST_F(Events, a_deliberate_gui_hold_begun_right_after_magic) {
     type({"t", "Magic"});

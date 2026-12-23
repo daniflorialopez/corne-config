@@ -984,17 +984,18 @@ static bool hd_is_tap_hold(uint16_t keycode) {
     return false;
 }
 
-// ---- Flow Tap after an adaptive key: an experiment, OFF unless config.h says so
+// ---- Flow Tap after an adaptive key (HD_FLOW_TAP_AFTER_ADAPTIVE, ON in config.h)
 //
 // Flow Tap settles a tap-hold key as a tap at once when it follows another
 // typing key inside FLOW_TAP_TERM. "Typing key" means is_flow_tap_key(): the
 // letters, Space and four punctuation keys. Magic, More and Arcane are none of
-// those, so the key typed straight AFTER one of them is decided by the tapping
-// term and Permissive Hold alone -- and "t Magic e n" with the n rolled inside
-// the e comes out as "th" and Gui+N. tests/qmk has that as a test.
+// those, so by QMK's default the key typed straight AFTER one of them is
+// decided by the tapping term and Permissive Hold alone -- and "t Magic e n"
+// with the n rolled inside the e comes out as "th" and Gui+N. tests/qmk has
+// that as a test, in its build without the switch.
 //
-// With HD_FLOW_TAP_AFTER_ADAPTIVE defined, the three adaptive keys also count
-// as the PRECEDING key, and nothing else changes:
+// With HD_FLOW_TAP_AFTER_ADAPTIVE defined, as config.h has it, the three
+// adaptive keys also count as the PRECEDING key, and nothing else changes:
 //
 //   - FLOW_TAP_TERM is the same 150 ms.
 //   - The key being decided still has to pass QMK's own is_flow_tap_key(), so
@@ -1009,6 +1010,9 @@ static bool hd_is_tap_hold(uint16_t keycode) {
 // QMK calls get_flow_tap_term() in preference to is_flow_tap_key() when a
 // keymap defines both, and its default is the only caller of the latter. This
 // keymap defines neither otherwise, so this is the single override.
+//
+// A different term for this one case would go here, as a second return value;
+// today both cases share FLOW_TAP_TERM.
 #ifdef HD_FLOW_TAP_AFTER_ADAPTIVE
 uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
     if (is_flow_tap_key(keycode) && (is_flow_tap_key(prev_keycode) || hd_is_adaptive_key(prev_keycode))) {

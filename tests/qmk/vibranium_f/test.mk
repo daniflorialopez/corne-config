@@ -6,8 +6,9 @@ CAPS_WORD_ENABLE = yes
 REPEAT_KEY_ENABLE = yes
 EXTRAKEY_ENABLE = yes
 
-# tests/qmk/run.sh builds this twice: as flashed, and with the Flow Tap
-# experiment that config.h leaves commented out.
-ifeq ($(strip $(HD_VARIANT)),flow_tap)
-    OPT_DEFS += -DHD_FLOW_TAP_AFTER_ADAPTIVE
+# tests/qmk/run.sh builds this twice: as flashed, and for comparison without
+# the HD_FLOW_TAP_AFTER_ADAPTIVE that config.h switches on. The test config.h
+# does the taking away.
+ifeq ($(strip $(HD_VARIANT)),no_flow_tap_after_adaptive)
+    OPT_DEFS += -DHD_TEST_WITHOUT_FLOW_TAP_AFTER_ADAPTIVE
 endif

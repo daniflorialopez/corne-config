@@ -5,8 +5,8 @@
 #
 #   tests/qmk/run.sh
 #
-# Two builds of the same tests: the keymap as config.h has it, and the same
-# with HD_FLOW_TAP_AFTER_ADAPTIVE defined.
+# Two builds of the same tests: the keymap as config.h has it, and for
+# comparison the same without HD_FLOW_TAP_AFTER_ADAPTIVE.
 #
 # Needs make, gcc and g++ on PATH, and lib/googletest checked out
 # (qmk git-submodule). On NixOS:
@@ -51,9 +51,10 @@ run() { # output-name [extra make variables]
     "$qmk/.build/test/$output.elf" --gtest_brief=1 || status=1
 }
 
-# As flashed, then with the Flow Tap experiment switched on. The tests that
-# differ between the two say so with #ifdef HD_FLOW_TAP_AFTER_ADAPTIVE.
+# As flashed, then without Flow Tap after an adaptive key. The tests that
+# differ between the two say so with #ifdef HD_FLOW_TAP_AFTER_ADAPTIVE, and
+# each build prints which of the two it is.
 run vibranium_f_events
-run vibranium_f_events_flow_tap HD_VARIANT=flow_tap
+run vibranium_f_events_no_flow_tap_after_adaptive HD_VARIANT=no_flow_tap_after_adaptive
 
 exit $status
