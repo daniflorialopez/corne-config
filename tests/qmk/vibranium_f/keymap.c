@@ -1,0 +1,66 @@
+// Stands in for tests/test_common/keymap.c, which QMK's keymap introspection
+// includes as KEYMAP_C. This directory is searched first, so this file wins --
+// and all it does is pull in the real keymap.c, unmodified, with the two things
+// the test keyboard lacks: a keyboard header and the Corne layout macro.
+#include "quantum.h"
+
+#define QMK_KEYBOARD_H "quantum.h"
+
+// The test keyboard is a bare 4 x 10 matrix and the Corne mini has forty keys,
+// so the layout macro simply fills the matrix in argument order. Every use of
+// it -- the layers and the Chordal Hold handedness table -- goes through this
+// same mapping, so they stay consistent with each other.
+#define LAYOUT_split_3x5_3_ex2( \
+    a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, \
+    b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, \
+    c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, \
+    d0, d1, d2, d3, d4, d5, d6, d7, d8, d9) \
+    { \
+        {a0, a1, a2, a3, a4, a5, a6, a7, a8, a9}, \
+        {b0, b1, b2, b3, b4, b5, b6, b7, b8, b9}, \
+        {c0, c1, c2, c3, c4, c5, c6, c7, c8, c9}, \
+        {d0, d1, d2, d3, d4, d5, d6, d7, d8, d9}, \
+    }
+
+#include "../../../keymap.c"
+
+// ---- What the C++ side needs from inside this translation unit ----------------
+
+// The base-layer keys by the names the simulator's case files use. The macros
+// (HRM_T, HD_MAGIC, ...) only exist in here.
+static const struct {
+    const char *name;
+    uint16_t    keycode;
+} vib_names[] = {
+    {"x", KC_X},   {"w", KC_W},   {"m", KC_M},   {"g", KC_G},   {"j", KC_J},
+    {"s", HRM_S},  {"c", HRM_C},  {"n", HRM_N},  {"t", HRM_T},  {"k", KC_K},
+    {"f", KC_F},   {"p", KC_P},   {"l", KC_L},   {"d", KC_D},   {"v", KC_V},
+    {"a", HRM_A},  {"e", HRM_E},  {"i", HRM_I},  {"h", HRM_H},
+    {"u", KC_U},   {"o", O_NUM},  {"y", KC_Y},   {"b", KC_B},   {"r", R_NUM},
+    {"Magic", HD_MAGIC},   {"More", HD_MORE},      {"Arcane", HD_ARCANE},
+    {"Space", SPC_SYM},    {"Repeat", REP_NAV},    {"Bspc", KC_BSPC},
+    {"CapsWord", CW_TOGG}, {"Period", P_DOT_SLSH}, {"Comma", P_COMM_QUES},
+    {"Apostrophe", P_QUOT_DQUO}, {"Esc", KC_ESC},  {"Enter", KC_ENT},
+};
+
+uint16_t vib_keycode(const char *name) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(vib_names); i++) {
+        if (strcmp(name, vib_names[i].name) == 0) {
+            return vib_names[i].keycode;
+        }
+    }
+    return KC_NO;
+}
+
+// The keymap keeps state between key presses; the tests share one process.
+void vib_reset(void) {
+    hd_ctx_clear();
+    hd_accent_base        = KC_NO;
+    hd_accent_step        = 0;
+    hd_accent_upper       = false;
+    hd_repeat_last        = KC_NO;
+    hd_repeat_mods        = 0;
+    hd_repeat_seq         = NULL;
+    hd_repeat_seq_shifted = false;
+    caps_word_off();
+}

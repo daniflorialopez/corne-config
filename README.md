@@ -485,6 +485,17 @@ symbol key on the board too, so it is not a new problem.
 
 ## Testing
 
+Three checks, from the cheapest to the closest to the keyboard. None of them is
+the keyboard.
+
+| Command | What goes in | What decides tap, hold and chord |
+|---|---|---|
+| `tests/run.sh` | resolved events — "this was a tap of T" | nothing; it is given |
+| `tests/qmk/run.sh` | raw presses and releases, timed to the millisecond | QMK's own code, at the revision checked out |
+| `python3 tests/check-compose.py` | the firmware's Compose sequences | not applicable: a table lookup |
+
+### Resolved events — `tests/run.sh`
+
 ```bash
 tests/run.sh                        # every case file
 tests/run.sh --trace "y Magic a g a Magic"
@@ -500,11 +511,6 @@ Backspace past the start of the text, more than one Backspace for a single
 adaptive press, any Backspace on behalf of a key that is not adaptive, or a
 modifier left down at the end fails the case whatever the text says.
 
-The four `brief-*` files are the review material as written, repeats included,
-and are counted as *unchanged* or *corrected*; `firmware.tsv` is counted as
-*additional*. Nothing can be skipped: a line the runner cannot read stops the
-run.
-
 | File | What it holds |
 |---|---|
 | `cases/brief-design.tsv` | every text check in the v20.4 design brief |
@@ -514,17 +520,48 @@ run.
 | `cases/firmware.tsv` | hand-written: stale context, commands, holds, the accent cycle, the code rules |
 | `cases/corrections.tsv` | six rows of that material that were wrong: old expectation, corrected one, source |
 
-`tests/extract-cases.py` regenerates the three generated files from a brief and
-its checker; the briefs themselves live outside the repository.
+The four `brief-*` files are the review material as written, repeats included,
+and are counted as *unchanged* or *corrected*; `firmware.tsv` is counted as
+*additional*. Nothing can be skipped: a line the runner cannot read stops the
+run. `tests/extract-cases.py` regenerates the three generated files from a brief
+and its checker; the briefs themselves live outside the repository.
 
-**What this does not test.** The simulator starts from *resolved* events: a
-token `t` means QMK already decided it was a tap. It says nothing about whether
-a given roll resolves as a tap or a hold, whether `T+K` is recognised inside
-55 ms, whether a key pressed while a chord is still pending lands in the right
-order, whether Compose arrives, or whether any of it is comfortable. Those need
-the keyboard.
+### Raw events through QMK — `tests/qmk/run.sh`
 
-It needs a C compiler; on NixOS, `nix-shell -p gcc --run tests/run.sh`.
+`tests/qmk/vibranium_f/` is a test for QMK's own native test framework. It
+builds QMK's real `action_tapping.c`, `process_combo.c` and Caps Word for the
+host, with this folder's `keymap.c` and `config.h` — the tapping term, Flow Tap,
+the combo terms, Permissive Hold and Chordal Hold that get flashed — and drives
+the matrix: this position goes down at this millisecond. What comes out is the
+stream of HID reports, read through the same host model as the simulator
+(`tests/host_model.h`).
+
+This is where the questions the simulator cannot ask are asked: does `e` typed
+straight after Magic survive the next key being rolled inside it, what happens
+to `T+K` when Magic arrives before the chord is released, does a misread
+home-row hold rewrite the letter before it. Tests that pin down behaviour that
+is *not wanted* — a misread hold, a dropped chord — say so in a comment, so a
+change shows up as a failing test.
+
+### The Compose table — `tests/check-compose.py`
+
+Reads `hd_compose_table[]` from `keymap.c` and looks every sequence up, in both
+cases, in the Compose table libxkbcommon loads for the current locale. It reads
+two files and sends no input.
+
+### What none of this tests
+
+Synthetic input, in a process, on a model of the host. Switch bounce, the scan
+loop under load, the USB stack, the split link, whether the real host delivers
+Compose into a given application, whether a hand really rolls the way a test
+says it does, and whether any of it is comfortable all need the keyboard.
+
+Both runners need a compiler, and the second needs `make` and QMK's googletest
+submodule. On NixOS:
+
+```bash
+nix-shell -p gcc gnumake --run "tests/run.sh && tests/qmk/run.sh"
+```
 
 ## Tools
 
@@ -535,7 +572,7 @@ It needs a C compiler; on NixOS, `nix-shell -p gcc --run tests/run.sh`.
 - **`check-layers.py`** — prints every layer from `keymap.c` in physical column
   order. The `keymaps[]` arrays interleave the two halves and store the right
   half innermost-first, which is easy to mis-read by eye.
-- **`tests/`** — see Testing above.
+- **`tests/`** — the three checks described under Testing.
 
 ## Loose ends
 
