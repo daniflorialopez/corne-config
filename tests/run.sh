@@ -47,7 +47,8 @@ if [ "${1:-}" = "--trace" ]; then
 fi
 
 if [ "$#" -gt 0 ]; then
-    "$build/sim" --deviations "$here/cases/deviations.tsv" "$@"
+    "$build/sim" --corrections "$here/cases/corrections.tsv" "$@"
 else
-    "$build/sim" --deviations "$here/cases/deviations.tsv" "$here"/cases/brief-*.tsv "$here"/cases/firmware.tsv
+    "$build/sim" --corrections "$here/cases/corrections.tsv" "$here"/cases/brief-*.tsv \
+        --additional "$here"/cases/firmware.tsv
 fi

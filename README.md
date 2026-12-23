@@ -242,6 +242,20 @@ request. Text added after a starter is lowercase. Caps Word capitalises all of
 it and stays on. Everything is typed with no modifiers held and the modifiers
 are put back afterwards.
 
+**Shift between taps, exactly.**
+
+| Shift is… | Result |
+|---|---|
+| down when the starter is pressed, released before the adaptive key | case kept: `Shift+K` Magic Magic → `Qu` |
+| down when the starter is pressed, held through the adaptive key | the same, and the next letter is lowercase |
+| pressed after the starter, before the adaptive key | context closed; the adaptive key does nothing |
+| pressed between the two presses of a continuation | context closed; the first result stays (`k` Magic, Shift, Magic → `q`) |
+| pressed in the middle of an accent cycle | the cycle ends; the accent on screen stays |
+
+Toggling Caps Word between taps closes the context the same way. Caps Word that
+was already on when the starter was typed capitalises the whole output and
+stays on.
+
 **Caps Word needs explicit handling.** Its shift is a *weak* mod, and
 `quantum/action.c` clears weak mods on every press before the `process_record`
 chain — then `return false` skips `process_caps_word`, so nothing re-adds it.
@@ -296,11 +310,13 @@ The same keys after a symbol. Symbols count from any layer.
 | `!` Magic | `!=` | | `@` Arcane | `€` |
 | `.` or `;` Arcane | `·` | | | |
 
-**One conflict with the brief.** It says to keep these handlers, and its checker
-does not model them: six of its checks expect an adaptive key after Period to
-do nothing (`i Magic Period Magic` → `is.`). The firmware keeps the handlers, so
-that types `is./`. The six are listed in `tests/cases/deviations.tsv`; deleting
-the two `KC_DOT` rows from `hd_rules[]` settles it the other way.
+**Period keeps both of its shortcuts.** A fresh physical Period closes whatever
+came before it and starts its own action: Magic appends a slash, Arcane replaces
+the period with a middle dot, More does nothing. The v20.4 reference model did
+not have these two handlers, so six rows of the review material expected
+nothing there (`i Magic Period Magic` → `is.`). Those rows were wrong, not the
+firmware. `tests/cases/corrections.tsv` records each one, old and new, and the
+suite asserts the corrected text.
 
 ### What the corpus model said
 
@@ -480,8 +496,14 @@ models what a US-layout host with `compose:menu` would display. Each case runs
 as settled taps and as rolled taps (every key released only after the next is
 pressed), and cases with a Shift run with it released early and with it held
 through the request. A Backspace or Compose key sent with a modifier held, a
-Backspace past the start of the text, or a modifier left down at the end fails
-the case whatever the text says.
+Backspace past the start of the text, more than one Backspace for a single
+adaptive press, any Backspace on behalf of a key that is not adaptive, or a
+modifier left down at the end fails the case whatever the text says.
+
+The four `brief-*` files are the review material as written, repeats included,
+and are counted as *unchanged* or *corrected*; `firmware.tsv` is counted as
+*additional*. Nothing can be skipped: a line the runner cannot read stops the
+run.
 
 | File | What it holds |
 |---|---|
@@ -490,7 +512,7 @@ the case whatever the text says.
 | `cases/brief-routes.tsv` | the 108 review routes of the v20.2 handoff |
 | `cases/brief-decisions.tsv` | the twelve extra rows of the v20.4 decisions note |
 | `cases/firmware.tsv` | hand-written: stale context, commands, holds, the accent cycle, the code rules |
-| `cases/deviations.tsv` | where the firmware deliberately differs from the brief, and why |
+| `cases/corrections.tsv` | six rows of that material that were wrong: old expectation, corrected one, source |
 
 `tests/extract-cases.py` regenerates the three generated files from a brief and
 its checker; the briefs themselves live outside the repository.
@@ -522,8 +544,11 @@ Things that are true right now and might not be intended:
 - `SEL_WORD`, `SEL_LINE` and `KILL_LINE` are implemented in
   `process_record_user` but are not on any layer, so they are unreachable.
   `REDO`, `ALT_STAB` and `SELW_L` are defined but unused.
-- The plain `q` on `_SYM` no longer takes Magic for `qu`. The brief limits the
-  suffixes to the two text routes, `k` + Magic and `T+K`.
+- The plain `q` on `_SYM` (hold Space) is the one `q` that no longer takes
+  Magic for `qu`. The brief limits the suffixes to the two text routes, and
+  both have them: `k` + Magic and the `T+K` chord in either order give `q`,
+  then Magic for `qu` or More for `que`, with Shift giving `Qu` and `Que`. A
+  `q` or `k` typed under Ctrl, Alt or Gui arms nothing.
 - An accented vowel no longer takes Magic: `e` Arcane Magic used to give `és`
   as a side effect of how history was kept. The brief rules it out.
 - The mirrored accents of the design notes (hold a punctuation key, tap a

@@ -112,6 +112,7 @@ s Magic	sh
 c Magic	ch
 j	j
 j a v a	java
+j More	mil
 m i l	mil
 j More Repeat	mill
 j More Repeat i o n	million
@@ -238,6 +239,9 @@ m Arcane Arcane	mpl
 l Space Arcane	l␠I
 l i Arcane	lí
 l n Arcane	lñ
+m a l	mal
+m i l	mil
+m i More	mich
 e	e
 e Magic	es
 e More	ex
@@ -270,6 +274,7 @@ h Magic More	have
 e Space More	e␠of
 e n More	ens
 Period+E More	x
+E+O More	v
 k Magic	q
 k Magic Magic	qu
 k Magic More	que
@@ -285,6 +290,7 @@ k Magic u e	que
 T+K Magic e	que
 T+K Magic	qu
 K+T Magic	qu
+k Magic More	que
 K+T More	que
 k Magic Space	q␠
 T+K Space	q␠
@@ -411,11 +417,14 @@ d More Repeat	css
 CapsWord d More Repeat	CSS
 d More Magic	cs
 d More More	cs
+d More Arcane	cs
 d i More	dich
 d Space More	d␠of
 d k More	dnc
 d More Space h Magic	cs␠have
 k	k
+k Magic	q
+k More	nc
 k More l	ncl
 n c l	ncl
 i k More l u d e	include
@@ -464,6 +473,7 @@ Space More t e n	␠often
 Space More Repeat	␠off
 Space More Repeat i c e	␠office
 Space o f	␠of
+e Magic	es
 e Magic Repeat	ess
 e Magic Magic	es
 l e s s Space s t r e s s	less␠stress
@@ -552,7 +562,11 @@ y o u r Magic e l More More	yourselves
 Shift+Y o u r Magic e l More More	Yourselves
 CapsWord y o u r Magic e l More More	YOURSELVES
 y o u r Magic e l More More Period	yourselves.
+t Magic	th
+c Magic	ch
+s Magic	sh
 w Magic	wh
+g Magic	gh
 p Magic	ph
 t Magic More	th
 t h More	that
@@ -573,6 +587,7 @@ n i More t	nicht
 s i More	sich
 w h i More	which
 w Magic i More	which
+s i m Arcane e	simple
 e j e m Arcane o	ejemplo
 a m Arcane i o	amplio
 i m Arcane e m More	implement
@@ -597,8 +612,10 @@ CapsWord p Magic More Repeat	PMENTT
 p Magic More Magic	pment
 p Magic More More	pment
 p Magic More s Magic	pmentsh
+p Magic	ph
 p Magic Repeat More	phh
 p h More	phat
+p More More	pf
 p Magic n More	phns
 p Magic Space More	ph␠of
 p Magic Period More	ph.
@@ -615,6 +632,12 @@ s e t More More	setzt
 J+G u l e t More More	zuletzt
 d i r e Esc+A t	direkt
 I+Y a g t	sagt
+g Magic More	gh
+k More More	nc
+l More More	lves
+n Magic Magic	n't
+t Magic More	th
+g More	mal
 l Magic Arcane	ls
 l Magic More Magic	lm
 l Magic Magic More	lg
@@ -622,6 +645,7 @@ n More More More	nl
 g Magic Magic More	gl
 t More More Magic	tzt
 G+J Magic Magic	z
+T+K More More	que
 n s More	nsta
 l s Magic	lsh
 g h Magic	ghave
@@ -659,6 +683,7 @@ CapsWord y Magic e	SE
 a More	a
 y More	y
 y Arcane	y
+y o u	you
 a u l a	aula
 a c t u a l	actual
 y Magic Magic	s
@@ -674,6 +699,9 @@ g Magic Magic	gl
 l Magic Magic	lg
 l Magic More	lm
 t More More	tzt
+p Magic More	pment
+g Magic More	gh
+k More More	nc
 Esc+A Magic	k
 A+Esc Magic	k
 A+U Magic	f

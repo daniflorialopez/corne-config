@@ -12,8 +12,13 @@
 // resolves as a tap, whether T+K is recognised inside 55 ms, whether Compose
 // arrives -- none of that is tested here. Those need the keyboard.
 //
-//   sim [--deviations FILE] CASES.tsv...     run "input<TAB>expected" files
+//   sim [--corrections FILE] REVIEW.tsv... [--additional OWN.tsv...]
 //   sim --trace "y Magic a g a Magic"        show the text after every token
+//
+// Case files are "input<TAB>expected". Files before --additional are review
+// material and are counted as unchanged or corrected; files after it are this
+// repository's own cases. Nothing can be skipped: a line the runner cannot
+// read stops the run.
 //
 // Every case runs in several variants that must all give the same text:
 // settled taps and rolled taps (each key released only after the next one is
@@ -47,6 +52,8 @@ static int      host_cursor;
 static int      compose_state;  // 0 idle, 1 expecting first key, 2 expecting second
 static uint32_t compose_first;
 static char     violation[256];
+static bool     inside_keymap;    // process_record_user() is running
+static int      keymap_backspaces;  // Backspaces it has sent for this event
 
 static void violate(const char *what) {
     if (violation[0] == '\0') {
@@ -147,6 +154,7 @@ static void host_tap(uint8_t kc, uint8_t mods) {
     }
 
     if (kc == KC_BSPC) {
+        if (inside_keymap) keymap_backspaces++;
         if (mods != 0) violate("Backspace sent with a modifier held");
         if (host_cursor == 0) {
             violate("Backspace past the start of the text");
@@ -232,7 +240,17 @@ static void deliver(uint16_t keycode, bool pressed, uint8_t tap_count, bool comb
     if (pressed) {
         weak_mods = 0;  // action_exec() clears weak mods on every press
     }
-    if (!process_record_user(keycode, &record)) {
+
+    // The keymap may erase exactly one character, and only for an adaptive
+    // press. Anything else is a deletion nobody asked for.
+    keymap_backspaces = 0;
+    inside_keymap     = true;
+    bool handled      = !process_record_user(keycode, &record);
+    inside_keymap     = false;
+    if (keymap_backspaces > ((pressed && hd_is_adaptive_key(keycode)) ? 1 : 0)) {
+        violate(hd_is_adaptive_key(keycode) ? "more than one Backspace for one adaptive press" : "Backspace sent on behalf of a key that is not adaptive");
+    }
+    if (handled) {
         return;  // which also skips process_caps_word, exactly as in QMK
     }
 
@@ -613,14 +631,19 @@ static void unvisible_spaces(char *s) {
     *w = '\0';
 }
 
+// A correction: a row of the review material whose expectation was wrong.
+// The case files keep what the material says; this is the old-to-new record.
 typedef struct {
+    char *file;
     char *input;
-    char *expected;
-    char *reason;
-} deviation_t;
+    char *old;
+    char *corrected;
+    char *source;
+    bool  used;
+} correction_t;
 
-static deviation_t deviations[64];
-static int         deviation_count;
+static correction_t corrections[64];
+static int          correction_count;
 
 static char *field(char **cursor) {
     char *start = *cursor;
@@ -635,7 +658,7 @@ static char *field(char **cursor) {
     return start;
 }
 
-static void load_deviations(const char *path) {
+static void load_corrections(const char *path) {
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         perror(path);
@@ -646,16 +669,19 @@ static void load_deviations(const char *path) {
         line[strcspn(line, "\r\n")] = '\0';
         if (line[0] == '\0' || line[0] == '#') continue;
         char *cursor = line;
-        char *input = field(&cursor), *expected = field(&cursor), *reason = field(&cursor);
-        if (expected == NULL || deviation_count >= (int)ARRAY_SIZE(deviations)) {
-            fprintf(stderr, "%s: bad deviation line\n", path);
+        char *file = field(&cursor), *input = field(&cursor), *old = field(&cursor), *corrected = field(&cursor), *source = field(&cursor);
+        if (source == NULL || correction_count >= (int)ARRAY_SIZE(corrections)) {
+            fprintf(stderr, "%s: a correction needs five fields: %s\n", path, line);
             exit(2);
         }
-        deviations[deviation_count].input    = strdup(input);
-        deviations[deviation_count].expected = strdup(expected);
-        deviations[deviation_count].reason   = strdup(reason != NULL ? reason : "");
-        unvisible_spaces(deviations[deviation_count].expected);
-        deviation_count++;
+        correction_t *c = &corrections[correction_count++];
+        c->file         = strdup(file);
+        c->input        = strdup(input);
+        c->old          = strdup(old);
+        c->corrected    = strdup(corrected);
+        c->source       = strdup(source);
+        unvisible_spaces(c->old);
+        unvisible_spaces(c->corrected);
     }
     fclose(f);
 }
@@ -674,12 +700,16 @@ int main(int argc, char **argv) {
         return ok && violation[0] == '\0' ? 0 : 1;
     }
 
-    int cases = 0, runs = 0, failures = 0, deviated = 0;
-    bool used[ARRAY_SIZE(deviations)] = {false};
+    int  unchanged = 0, corrected = 0, additional = 0, runs = 0, failures = 0;
+    bool own = false;
 
     for (int a = 1; a < argc; a++) {
-        if (strcmp(argv[a], "--deviations") == 0 && a + 1 < argc) {
-            load_deviations(argv[++a]);
+        if (strcmp(argv[a], "--corrections") == 0 && a + 1 < argc) {
+            load_corrections(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--additional") == 0) {
+            own = true;
             continue;
         }
         FILE *f = fopen(argv[a], "r");
@@ -689,7 +719,7 @@ int main(int argc, char **argv) {
         }
         const char *name = strrchr(argv[a], '/');
         name             = name != NULL ? name + 1 : argv[a];
-        int  file_cases = 0, file_failures = 0;
+        int  file_cases = 0, file_corrected = 0, file_failures = 0;
         char line[2048];
         while (fgets(line, sizeof line, f) != NULL) {
             line[strcspn(line, "\r\n")] = '\0';
@@ -702,22 +732,31 @@ int main(int argc, char **argv) {
             }
             unvisible_spaces(expected);
 
-            // A listed deviation replaces the brief's expectation with what
-            // the firmware is meant to type instead.
-            for (int d = 0; d < deviation_count; d++) {
-                if (strcmp(deviations[d].input, input) == 0) {
-                    expected = deviations[d].expected;
-                    if (!used[d]) {
-                        used[d] = true;
-                        deviated++;
-                    }
+            bool failed = false, was_corrected = false;
+            for (int c = 0; c < correction_count; c++) {
+                correction_t *fix = &corrections[c];
+                if (strcmp(fix->file, name) != 0 || strcmp(fix->input, input) != 0) continue;
+                if (strcmp(fix->old, expected) != 0) {
+                    // The material has moved on. Do not paper over it.
+                    printf("STALE correction for %s: %s\n     the material now expects \"%s\", the correction was written against \"%s\"\n", name, input, expected, fix->old);
+                    failed = true;
                 }
+                fix->used     = true;
+                expected      = fix->corrected;
+                was_corrected = true;
             }
 
-            cases++;
             file_cases++;
+            if (own) {
+                additional++;
+            } else if (was_corrected) {
+                corrected++;
+                file_corrected++;
+            } else {
+                unchanged++;
+            }
+
             bool has_shift = strstr(input, "Shift+") != NULL;
-            bool failed    = false;
             for (order_mode = 0; order_mode < ORDER_COUNT && !failed; order_mode++) {
                 for (shift_mode = 0; shift_mode < (has_shift ? SHIFT_COUNT : 1) && !failed; shift_mode++) {
                     runs++;
@@ -735,18 +774,24 @@ int main(int argc, char **argv) {
             }
         }
         fclose(f);
-        printf("%-24s %4d cases  %d failed\n", name, file_cases, file_failures);
+        printf("%-24s %4d cases", name, file_cases);
+        if (file_corrected > 0) printf("  %d corrected", file_corrected);
+        printf("  %d failed\n", file_failures);
     }
 
-    for (int d = 0; d < deviation_count; d++) {
-        if (!used[d]) {
-            printf("UNUSED deviation: %s\n", deviations[d].input);
+    if (correction_count > 0) printf("\n");
+    for (int c = 0; c < correction_count; c++) {
+        correction_t *fix = &corrections[c];
+        if (!fix->used) {
+            printf("UNUSED correction (no such case in %s): %s\n", fix->file, fix->input);
             failures++;
+        } else {
+            printf("corrected  %-22s \"%s\" -> \"%s\"   (%s)\n", fix->input, fix->old, fix->corrected, fix->source);
         }
     }
 
-    printf("\n%d cases, %d runs, %d failed", cases, runs, failures);
-    if (deviation_count > 0) printf(", %d deliberate deviations from the brief", deviated);
-    printf("\n");
+    printf("\nreview material  %4d cases: %d unchanged, %d corrected, 0 skipped\n", unchanged + corrected, unchanged, corrected);
+    printf("additional       %4d cases\n", additional);
+    printf("total            %4d cases, %d runs, %d failed\n", unchanged + corrected + additional, runs, failures);
     return failures == 0 ? 0 : 1;
 }

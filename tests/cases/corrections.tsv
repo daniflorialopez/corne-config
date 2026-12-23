@@ -1,0 +1,18 @@
+# Corrections to the review material.
+# case file<TAB>input<TAB>old expectation<TAB>corrected expectation<TAB>source
+#
+# The six rows below were wrong in the material, not in the firmware. Both
+# Period handlers predate the redesign (snapshot 6b97425): a fresh physical
+# Period cancels any older continuation and starts its own action, Magic appends
+# a slash, Arcane replaces the period with a middle dot. The reference model did
+# not have them. Confirmed in Corne-v20.4-Implementation-Review.md, section 1.
+#
+# The brief-*.tsv files keep what the material says; the corrected text is what
+# the suite asserts. If a later brief fixes a row, the runner reports the
+# correction as STALE and it should be deleted from here.
+brief-design.tsv	i Magic Period Magic	is.	is./	brief section 9
+brief-boundaries.tsv	g Magic Period Magic	gh.	gh./	checker boundary
+brief-boundaries.tsv	l Magic Period Magic	ls.	ls./	checker boundary
+brief-boundaries.tsv	a Period Magic	a.	a./	checker boundary
+brief-boundaries.tsv	y Period Magic	y.	y./	checker boundary
+brief-decisions.tsv	c Period Arcane	c.	c·	decisions note

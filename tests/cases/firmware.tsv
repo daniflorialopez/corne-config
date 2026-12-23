@@ -178,3 +178,157 @@ CapsWord h Magic Space h Magic	HAVE␠have
 CapsWord Space Magic	␠the
 CapsWord v Magic Space v Magic	IÓN␠ión
 CapsWord s Arcane	ẞ
+
+# Period keeps both of its shortcuts, and only those. A fresh Period closes
+# whatever came before it. (Implementation review, section 1.)
+i Magic Period More	is.
+c Period More	c.
+i Magic Period Arcane	is·
+c Period Magic	c./
+l More Period More	lf.
+d Arcane Period Magic	der./
+k Magic Period Magic	q./
+Period Period Magic	../
+Period Magic More	./
+Period Arcane Magic	·
+
+# The two text routes to q, and nothing else, take the suffixes. No automatic u.
+k Magic	q
+k Magic Magic	qu
+k Magic More	que
+T+K	q
+K+T	q
+T+K Magic	qu
+K+T Magic	qu
+T+K More	que
+K+T More	que
+k Magic e	qe
+T+K i	qi
+K+T Space	q␠
+Shift+K Magic Magic	Qu
+Shift+K Magic More	Que
+Shift+T+K Magic	Qu
+Shift+K+T More	Que
+Shift+K Magic Magic i	Qui
+Shift+T+K More d a	Queda
+Shift+K Magic More Space k Magic More	Que␠que
+CapsWord k Magic More	QUE
+CapsWord K+T Magic	QU
+# A q typed as a binding arms nothing, and neither does a k.
+Ctrl+T+K Magic	
+Alt+T+K More	
+Gui+K+T Magic	
+Ctrl+k Magic	
+Ctrl+k Magic Magic	
+x Alt+k More	x
+x Gui+T+K More	x
+x Ctrl+K+T Magic More	x
+# The generated u and e are terminal.
+k Magic Magic Arcane	qu
+k Magic More Arcane	que
+T+K Magic Arcane	qu
+k Magic More Magic	que
+T+K Magic Magic	qu
+k Magic Magic e Arcane	qué
+
+# Shift between taps. Down at the starter: the case is kept, whether Shift is
+# let go before the next tap or held through it (every Shift+ case runs both
+# ways). Pressed after the starter or between the two taps of a continuation:
+# the context is closed and the adaptive key does nothing.
+k Magic Shift+Magic	q
+k Magic Hold(Shift) More	q
+i Magic Hold(Shift) Magic	is
+d Arcane Hold(Shift) Magic	der
+n Magic Shift+Magic	ng
+t More Shift+More	ts
+p Magic Hold(Shift) More	ph
+g Magic Shift+Magic	gh
+T+K Hold(Shift) Magic	q
+a Arcane Hold(Shift) Arcane	á
+e Arcane Arcane Shift+Arcane	è
+# A closed context stays closed: the next plain letter is lowercase.
+k Magic Hold(Shift) Magic e	qe
+v Hold(Shift) Magic a	va
+Shift+V Magic e	Ióne
+Shift+K Magic Magic e	Que
+Shift+A Magic e	Te
+# Caps Word toggled between taps closes it too.
+t CapsWord Arcane	t
+CapsWord t CapsWord Arcane	T
+k Magic CapsWord Magic	q
+# Caps Word on at the starter capitalises everything and stays on.
+CapsWord k Magic Magic e	QUE
+CapsWord a Arcane Arcane	À
+CapsWord t Arcane e	TSCHE
+CapsWord a Magic Space a Magic	T␠t
+
+# A replacement erases exactly the starter, or the one letter a continuation
+# names, and never the text before it.
+b a Magic	bt
+b v Magic	bión
+b y Magic	bs
+b g More	bmal
+b j More	bmil
+b v More	bsch
+b l Arcane	bml
+b d More	bcs
+b k Magic	bq
+b k More	bnc
+b c Arcane	bç
+b n Arcane	bñ
+b s Arcane	bß
+b e Arcane	bé
+b e Arcane Arcane	bè
+p Magic More	pment
+b p Magic More	bpment
+b n Magic Magic	bn't
+b n More More	bnl
+b l Magic Magic	blg
+b l Magic More	blm
+b l More More	blves
+b g Magic Magic	bgl
+b t More More	btzt
+b k Magic Magic	bqu
+b Period Arcane	b·
+# An append never deletes.
+b t Magic	bth
+b t Arcane	btsch
+b h Arcane	bhaving
+b d Arcane Magic	bders
+b i Magic Magic	bish
+b Space Magic	b␠the
+b Space Arcane	b␠I
+b Period Magic	b./
+
+# Nothing stale is ever deleted: after a real command, an edit, a cursor move,
+# a layer change or a chord that consumed its keys.
+b v Ctrl+v Magic	bv
+b Ctrl+v Magic	b
+b Ctrl+v More	b
+b a Ctrl+v Magic	ba
+b k Ctrl+v Magic	bk
+b d Gui+v More	bd
+b l Alt+v Arcane	bl
+b v Bspc Magic	b
+b a Bspc Magic	b
+b k Left Magic	bk
+b a Right Magic	ba
+b v Hold(NAV) Magic	bv
+b a Hold(SYM) Magic	ba
+b k Hold(NUM) More	bk
+b l More Hold(NAV) More	blf
+b g Magic Bspc Magic	bg
+b E+O Magic	bv
+b O+E More	bv
+b Esc+A Magic	bk
+b A+Esc More	bk
+b A+U Magic	bf
+b U+A Arcane	bf
+b I+Y Magic	bs
+b Y+I Arcane	bs
+b Comma+I More	bj
+b J+G More	bz
+b Period+E Magic	bx
+b T+K Arcane	bq
+b a E+O Magic	bav
+b v J+G Magic	bvz

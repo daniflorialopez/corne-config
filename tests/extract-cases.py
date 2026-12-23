@@ -11,8 +11,13 @@ exactly the ones it checks:
     tests/cases/brief-boundaries.tsv   the boundary cases the checker generates
     tests/cases/brief-routes.tsv       the numbered review routes of the handoff
 
-Each line is "input<TAB>expected". Re-run this when a new brief arrives and let
-git show what changed. The briefs themselves stay outside the repository.
+Each line is "input<TAB>expected", exactly as the material states it and with
+its repeats, so the counts match the checker's own (715 + 96 + 108 for v20.4).
+Rows the material got wrong are not edited here: they are listed, old and new,
+in tests/cases/corrections.tsv.
+
+Re-run this when a new brief arrives and let git show what changed. The briefs
+themselves stay outside the repository.
 """
 import hashlib
 import importlib.util
@@ -36,11 +41,7 @@ def describe(path):
 
 
 def write(name, title, sources, rows):
-    seen, lines = set(), []
-    for keys, expected in rows:
-        if (keys, expected) not in seen:
-            seen.add((keys, expected))
-            lines.append(f'{keys}\t{expected}')
+    lines = [f'{keys}\t{expected}' for keys, expected in rows]
     path = os.path.join(CASES, name)
     with open(path, 'w', encoding='utf-8') as out:
         out.write(f'# {title}\n')
