@@ -242,6 +242,8 @@
   }
   td.out { color: var(--verdi); font-weight: 600; }
   td.note { font-family: var(--serif); font-size: .875rem; color: var(--ink-2); font-weight: 400; }
+  td.none { color: var(--ink-3); }
+  .was { font-family: var(--serif); font-size: .75rem; color: var(--ink-3); font-weight: 400; white-space: nowrap; }
   .num { text-align: right; padding-right: 18px; }
 
   footer {
@@ -256,15 +258,16 @@
   <header class="mast">
     <div class="eyebrow">Corne rev4.1 mini · LAYOUT_split_3x5_3_ex2 · 40 keys</div>
     <h1>Vibranium-f — layer reference</h1>
-    <p class="dek">Hands Down Vibranium-f on a 40-key split, tuned against measured EN/ES/CA
-      corpus load. Every diagram is transcribed from <code>keymap.c</code> in physical order —
+    <p class="dek">Hands Down Vibranium-f on a 40-key split, with three adaptive keys that
+      finish what the left hand would otherwise have to reach for. Every diagram is transcribed
+      from <code>keymap.c</code> in physical order —
       so the left half reads <b>outward column first</b> (pinky on the far left) and the right
       half reads <b>inward column first</b> (pinky on the far right), exactly as the two halves
       sit on the desk. Column stagger is drawn to scale.</p>
     <div class="specs">
       <span><b>8</b> layers</span>
       <span><b>8</b> chords</span>
-      <span><b>14</b> Magic rules</span>
+      <span><b>74</b> adaptive rules</span>
       <span><b>4+4</b> home-row mods</span>
     </div>
   </header>
@@ -275,7 +278,7 @@
     <span><i class="swatch"></i> plain key</span>
     <span><i class="swatch mod"></i> home-row mod — tap letter, hold modifier</span>
     <span><i class="swatch layer"></i> layer tap-hold</span>
-    <span><i class="swatch adapt"></i> adaptive — Magic, Arcane, Repeat</span>
+    <span><i class="swatch adapt"></i> adaptive — Magic, More, Arcane, Repeat</span>
     <span><i class="swatch trans"></i> falls through to base</span>
     <span><i class="pillsample">s</i> chord — press both keys together</span>
   </div>
@@ -283,20 +286,46 @@
   <div id="out"></div>
 
   <section>
-    <h3>Magic — letter completions</h3>
-    <p class="lede">Magic sits on the right index-inner home key. It appends a completion to
-      whatever you typed last. Every rule was picked by measured value on the corpus, not by feel.</p>
+    <h3>Magic, More, Arcane — what each one leaves on screen</h3>
+    <p class="lede">Tap a key, then one of the three. Each cell is the complete text you end up
+      with. Most rules keep the letter and add to it; the ones marked <span class="was">for x</span>
+      replace it. They act only on a key you physically tapped the instant before: anything else
+      in between — a letter, Space, Repeat, Backspace, an arrow, a layer, Ctrl, Alt or Gui —
+      closes the offer, and so does a press that has no rule. Shift on the starter capitalises
+      the first letter; Caps Word capitalises all of it.</p>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Type</th><th>You get</th><th class="num">EN freq</th><th>Why it earns its place</th></tr></thead>
-        <tbody id="magic"></tbody>
+        <thead><tr><th>After</th><th>Magic</th><th>More</th><th>Arcane</th></tr></thead>
+        <tbody id="adapt"></tbody>
       </table>
     </div>
 
-    <h3>Arcane — accents, on the left middle thumb</h3>
-    <p class="lede">A dedicated key means no collisions with the letter rules, so the natural
-      trigger works directly. Vowels cycle on repeated presses — timer-free, so it never stalls
-      waiting for a second tap. Shift gives the capital of any of them.</p>
+    <h3>One more press</h3>
+    <p class="lede">What a rule types is finished: its letters never start another rule. These are
+      the only exceptions — a second press, straight after the first, that extends or rewrites
+      that exact output. The first result appears at once and stays if nothing follows. The
+      <code>q</code> of the <code>T+K</code> chord takes the same two endings as the
+      <code>q</code> of <code>k</code> + Magic.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Type</th><th>You get</th><th>Then</th><th>You get</th></tr></thead>
+        <tbody id="cont"></tbody>
+      </table>
+    </div>
+
+    <h3>Code and punctuation</h3>
+    <p class="lede">The same keys after a symbol. Symbols count from any layer.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Type</th><th>You get</th></tr></thead>
+        <tbody id="code"></tbody>
+      </table>
+    </div>
+
+    <h3>Arcane — the accent cycle</h3>
+    <p class="lede">On a vowel, Arcane replaces it with its accented form, and each further press
+      moves to the next mark — timer-free, so it never stalls waiting for a second tap. The case
+      is fixed by the vowel you started from.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Type</th><th>Once</th><th>Twice</th><th>Three times</th></tr></thead>
@@ -334,19 +363,20 @@ const T = "~|.|trans", X = "✕|.|none";
 const LAYERS = [
 { n:0, id:"base", name:"Base — Vibranium-f", how:"default layer",
   chords:{
-    v:[ {col:2,seam:0,out:"x"}, {col:2,seam:1,out:"f"}, {col:3,seam:0,out:"k"}, {col:3,seam:1,out:"v"}, {col:4,seam:0,out:"j"}, {col:4,seam:1,out:"s"} ],
+    v:[ {col:2,seam:0,out:"k"}, {col:2,seam:1,out:"f"}, {col:3,seam:0,out:"x"}, {col:3,seam:1,out:"v"}, {col:4,seam:0,out:"j"}, {col:4,seam:1,out:"s"} ],
     h:[ {row:0,out:"z"}, {row:1,out:"q"} ]
   },
   notes:[
     "Home rows are <code>S C N T</code> and <code>A E I H</code>; hold any of them for Alt Ctrl Gui Shift. Chordal Hold plus Flow Tap keep them out of the way during fast same-hand runs.",
     "The index finger covers three columns on each hand — index, inner and extra. Only <code>h</code> sits on a pinky home key, on the right.",
-    "Two layer-taps survive on letters: <code>O</code> for Num on the right hand, <code>R</code> on the left inner thumb. Every other subhome hold was removed — a mistimed hold on a letter is the misfire that costs most."
+    "Two layer-taps survive on letters: <code>O</code> for Num on the right hand, <code>R</code> on the left inner thumb. Every other subhome hold was removed — a mistimed hold on a letter is the misfire that costs most.",
+    "<code>Magic</code> and <code>More</code> share the right index-inner column; <code>Arcane</code> is the left middle thumb. All three act on the key tapped just before them — the tables below say how. The only <code>r</code> is the left inner thumb."
   ],
   rows:[
     ["X","W","M","G","J","Lang|osl|layer","Tab","↵|enter","Esc",". /",", ?","' \""],
     ["S|alt|mod","C|ctrl|mod","N|gui|mod","T|shift|mod","K","Sys|hold|layer","Sys|hold|layer","Magic|adaptive|adapt","A|shift|mod","E|gui|mod","I|ctrl|mod","H|alt|mod"],
-    ["F","P","L","D","V","R","U","O|num|layer","Y","B"],
-    ["Caps|word","Arcane|accents|adapt","R|num|layer","Repeat|nav|adapt","Space|sym|layer","⌫|bspc"]
+    ["F","P","L","D","V","More|adaptive|adapt","U","O|num|layer","Y","B"],
+    ["Caps|word","Arcane|adaptive|adapt","R|num|layer","Repeat|nav|adapt","Space|sym|layer","⌫|bspc"]
   ]},
 
 { n:1, id:"nav", name:"Nav / Edit", how:"hold Repeat — right inner thumb",
@@ -586,44 +616,92 @@ LAYERS.forEach(L => {
 });
 
 /* tables ------------------------------------------------------------ */
-const MAGIC = [
-  ["e","es","0.990%","biggest relief on the board — about 25% of left-pinky load"],
-  ["n","ng","0.631%","largest single-letter reduction in left-hand keystrokes"],
-  ["Space","the","0.705%","word brief — saves motion AND left-hand load"],
-  ["i","is","0.404%","all of the relief lands on the left pinky"],
-  ["s","sta","0.313%","free lunch — the only rule that emits two letters"],
-  ["r","rs","0.298%","left-pinky relief; costs a little motion"],
-  ["t","ts","0.281%","replaced t→h, which cost more than every other rule earned"],
-  ["c","ck","0.158%","replaced c→h"],
-  ["m","mp","0.154%","best-scoring rule in all three languages"],
-  ["w","wh","0.137%","kept — near-free, and long-standing muscle memory"],
-  ["g","gh","0.129%","kept — the cheapest of the six h-digraphs"],
-  ["l","ls","0.120%","carried by Catalan, where it is far more frequent"],
-  ["p","ph","0.080%","kept"],
-  ["x","xp","0.037%","x sits on the worst key of the injured hand"],
-  ["d","dv","0.035%","advance, advice, advantage"],
-  ["q","qu","—","q itself comes from the T+K chord"],
-  ["k","q","—","replacement, not append: keeps q off the symbol layer"],
-  ["n, then Magic again","n't","—","second press rewrites ng into n't"],
-  ["anything, then Magic again","—","—","inert: a chained Magic has no rule and does nothing"]
+const ADAPT = [
+  ["t","th","ts","tsch"],
+  ["c","ch","ck","ç|r"],
+  ["s","sh","sta","ß|r"],
+  ["w","wh","with",""],
+  ["g","gh","mal|r",""],
+  ["j","","mil|r",""],
+  ["v","ión|r","sch|r",""],
+  ["p","ph","pf",""],
+  ["m","mp","ment","mpl"],
+  ["n","ng","ns","ñ|r"],
+  ["l","ls","lf","ml|r"],
+  ["h","have","hat","having"],
+  ["i","is","ich","í ì ï|c"],
+  ["a","t|r","","á à ä|c"],
+  ["y","s|r","",""],
+  ["e","es","ex","é è ë|c"],
+  ["r","rs","",""],
+  ["x","xp","",""],
+  ["d","dv","cs|r","der"],
+  ["k","q|r","nc|r",""],
+  ["o","","","ó ò ö|c"],
+  ["u","","","ú ù ü|c"],
+  ["Space","the","of","I"]
 ];
-document.getElementById("magic").innerHTML = MAGIC.map(r =>
-  '<tr><td>' + r[0] + ' + Magic</td><td class="out">' + r[1] +
-  '</td><td class="num">' + r[2] + '</td><td class="note">' + r[3] + '</td></tr>').join("");
+// The rule tables hold < > and & as plain text.
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+// A cell is "text", "text|r" (replaces the starter), "text|c" (accent cycle) or "".
+function adaptCell(starter, cell) {
+  if (!cell) return '<td class="none">—</td>';
+  const parts = cell.split("|"), text = parts[0], how = parts[1];
+  const shown = how === "c" ? text.split(" ").join(" → ") : text;
+  const was = how === "r" ? ' <span class="was">for ' + esc(starter) + '</span>' : '';
+  return '<td class="out">' + esc(shown) + was + '</td>';
+}
+document.getElementById("adapt").innerHTML = ADAPT.map(r =>
+  '<tr><td>' + esc(r[0]) + '</td>' + adaptCell(r[0], r[1]) + adaptCell(r[0], r[2]) +
+  adaptCell(r[0], r[3]) + '</tr>').join("");
+
+const CONT = [
+  ["k","Magic","q","Magic","qu"],
+  ["k","Magic","q","More","que"],
+  ["n","Magic","ng","Magic","n't"],
+  ["n","More","ns","More","nl"],
+  ["i","Magic","is","Magic","ish"],
+  ["l","Magic","ls","Magic","lg"],
+  ["l","Magic","ls","More","lm"],
+  ["l","More","lf","More","lves"],
+  ["g","Magic","gh","Magic","gl"],
+  ["p","Magic","ph","More","pment"],
+  ["t","More","ts","More","tzt"],
+  ["d","Arcane","der","Magic","ders"]
+];
+document.getElementById("cont").innerHTML = CONT.map(r =>
+  '<tr><td>' + esc(r[0]) + ' + ' + r[1] + '</td><td class="out">' + esc(r[2]) + '</td><td>+ ' + r[3] +
+  '</td><td class="out">' + esc(r[4]) + '</td></tr>').join("");
+
+const CODE = [
+  [".","Magic","./"],
+  ["-","Magic","->"],
+  ["/","Magic","/*"],
+  ["*","Magic","*/"],
+  [",","Magic",", "],
+  [":","Magic",": "],
+  ["!","Magic","!="],
+  ["<","Magic","<="],
+  [">","Magic",">="],
+  ["~","Magic","~/"],
+  ["$","Magic","${}"],
+  ["1","Arcane","¡"],
+  ["?","Arcane","¿"],
+  ["@","Arcane","€"],
+  [";","Arcane","·"],
+  [".","Arcane","·"]
+];
+document.getElementById("code").innerHTML = CODE.map(r =>
+  '<tr><td>' + esc(r[0]) + ' + ' + r[1] + '</td><td class="out">' + esc(r[2]) + '</td></tr>').join("");
 
 const ARC = [
   ["a","á","à","ä"],
   ["e","é","è","ë"],
   ["i","í","ì","ï"],
   ["o","ó","ò","ö"],
-  ["u","ú","ù","ü"],
-  ["n","ñ","—","—"],
-  ["c","ç","—","—"],
-  ["s","ß","—","—"],
-  ["1","¡","—","—"],
-  ["?","¿","—","—"],
-  ["@","€","—","—"],
-  ["; or .","·","—","—"]
+  ["u","ú","ù","ü"]
 ];
 document.getElementById("arcane").innerHTML = ARC.map(r =>
   '<tr><td>' + r[0] + ' + Arcane</td><td class="out">' + r[1] +
@@ -637,7 +715,7 @@ const CB = [
   [", ? + I","j","right ring","45 ms","top+home, not top+bottom — no two-row span"],
   ["I + Y","s","right ring","45 ms","heaviest chord letter on the least-loaded right finger"],
   ["J + G","z","left index","55 ms","horizontal, index and inner columns, top row"],
-  ["T + K","q","left index","55 ms","horizontal, home row — then q + Magic for qu"]
+  ["T + K","q","left index","55 ms","horizontal, home row — then Magic for qu, More for que"]
 ];
 document.getElementById("combos").innerHTML = CB.map(r =>
   '<tr><td>' + r[0] + '</td><td class="out">' + r[1] + '</td><td>' + r[2] +

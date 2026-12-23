@@ -7,13 +7,13 @@
 layers.html used to be maintained by hand, and it drifted every time a rule
 changed -- four Magic rules were added in one session and the diagram still
 showed the old twelve. Everything that can go stale is now derived from
-keymap.c: the key grids, the Magic table, the Arcane table and the combos.
+keymap.c: the key grids, the adaptive-key tables (read straight from
+hd_rules[]), the chord badges on the base layer and the chord table.
 
 What stays hand-written is the prose that cannot be derived -- layer names,
-the one-line "how you get here", the side notes, and the per-rule annotations
-in MAGIC_NOTES / COMBO_NOTES below. A rule with no annotation still appears in
-the output with an empty note, so a new rule can never silently vanish from the
-diagram; the worst that happens is it shows up undocumented.
+the one-line "how you get here", the side notes, and COMBO_NOTES below. A line
+of hd_rules[] this script cannot read is an error, not a skipped row, so a new
+rule can never silently vanish from the diagram.
 
 The shell (CSS, markup, rendering JS) lives in layers.template.html.
 """
@@ -39,16 +39,12 @@ X = '\x00none'
 LAYER_META = {
     '_BASE': dict(
         id='base', name='Base — Vibranium-f', how='default layer',
-        chords={
-            'v': [dict(col=2, seam=0, out='x'), dict(col=2, seam=1, out='f'),
-                  dict(col=3, seam=0, out='k'), dict(col=3, seam=1, out='v'),
-                  dict(col=4, seam=0, out='j'), dict(col=4, seam=1, out='s')],
-            'h': [dict(row=0, out='z'), dict(row=1, out='q')],
-        },
+        chords=True,    # badges are placed by base_chords(), from the combos
         notes=[
             "Home rows are <code>S C N T</code> and <code>A E I H</code>; hold any of them for Alt Ctrl Gui Shift. Chordal Hold plus Flow Tap keep them out of the way during fast same-hand runs.",
             "The index finger covers three columns on each hand — index, inner and extra. Only <code>h</code> sits on a pinky home key, on the right.",
             "Two layer-taps survive on letters: <code>O</code> for Num on the right hand, <code>R</code> on the left inner thumb. Every other subhome hold was removed — a mistimed hold on a letter is the misfire that costs most.",
+            "<code>Magic</code> and <code>More</code> share the right index-inner column; <code>Arcane</code> is the left middle thumb. All three act on the key tapped just before them — the tables below say how. The only <code>r</code> is the left inner thumb.",
         ]),
     '_NAV': dict(
         id='nav', name='Nav / Edit', how='hold Repeat — right inner thumb',
@@ -94,33 +90,6 @@ LAYER_META = {
         ]),
 }
 
-# (trigger, output) -> (EN frequency, note).  Missing entries render blank.
-MAGIC_NOTES = {
-    ('e', 'es'):    ('0.990%', 'biggest relief on the board — about 25% of left-pinky load'),
-    ('n', 'ng'):    ('0.631%', 'largest single-letter reduction in left-hand keystrokes'),
-    ('Space', 'the'): ('0.705%', 'word brief — saves motion AND left-hand load'),
-    ('i', 'is'):    ('0.404%', 'all of the relief lands on the left pinky'),
-    ('s', 'sta'):   ('0.313%', 'free lunch — the only rule that emits two letters'),
-    ('r', 'rs'):    ('0.298%', 'left-pinky relief; costs a little motion'),
-    ('t', 'ts'):    ('0.281%', 'replaced t→h, which cost more than every other rule earned'),
-    ('c', 'ck'):    ('0.158%', 'replaced c→h'),
-    ('m', 'mp'):    ('0.154%', 'best-scoring rule in all three languages'),
-    ('w', 'wh'):    ('0.137%', 'kept — near-free, and long-standing muscle memory'),
-    ('g', 'gh'):    ('0.129%', 'kept — the cheapest of the six h-digraphs'),
-    ('l', 'ls'):    ('0.120%', 'carried by Catalan, where it is far more frequent'),
-    ('p', 'ph'):    ('0.080%', 'kept'),
-    ('x', 'xp'):    ('0.037%', 'x sits on the worst key of the injured hand'),
-    ('d', 'dv'):    ('0.035%', 'advance, advice, advantage'),
-    ('q', 'qu'):    ('—', 'q itself comes from the T+K chord'),
-    ('k', 'q'):     ('—', 'replacement, not append: keeps q off the symbol layer'),
-}
-
-MAGIC_EXTRA_ROWS = [
-    ('n, then Magic again', "n't", '—', "second press rewrites ng into n't"),
-    ('anything, then Magic again', '—', '—',
-     'inert: a chained Magic has no rule and does nothing'),
-]
-
 # combo array name -> note
 COMBO_NOTES = {
     'k_combo':  'harmless payload: Esc-then-a is the vim sequence most likely to misfire here',
@@ -130,7 +99,7 @@ COMBO_NOTES = {
     'j_combo':  'top+home, not top+bottom — no two-row span',
     's_combo':  'heaviest chord letter on the least-loaded right finger',
     'z_combo':  'horizontal, index and inner columns, top row',
-    'qu_combo': 'horizontal, home row — then q + Magic for qu',
+    'qu_combo': 'horizontal, home row — then Magic for qu, More for que',
 }
 
 # --------------------------------------------------------------------------
@@ -144,7 +113,8 @@ LABELS = {
     'HRM_T': 'T|shift|mod', 'HRM_A': 'A|shift|mod', 'HRM_E': 'E|gui|mod',
     'HRM_I': 'I|ctrl|mod',  'HRM_H': 'H|alt|mod',
 
-    'HD_MAGIC': 'Magic|adaptive|adapt', 'HD_ARCANE': 'Arcane|accents|adapt',
+    'HD_MAGIC': 'Magic|adaptive|adapt', 'HD_MORE': 'More|adaptive|adapt',
+    'HD_ARCANE': 'Arcane|adaptive|adapt',
     'REP_NAV': 'Repeat|nav|adapt', 'QK_AREP': 'AltRep|adaptive|adapt',
     'SPC_SYM': 'Space|sym|layer', 'R_NUM': 'R|num|layer', 'O_NUM': 'O|num|layer',
     'LANG': 'Lang|osl|layer', 'SYS': 'Sys|hold|layer',
@@ -270,77 +240,147 @@ def parse_layers(src):
                 [label(t) for t in toks[24:34]],
                 [label(t) for t in toks[34:40]]]
         out.append((name, rows))
+        if name == '_BASE':
+            out.append(('_BASE_TOKENS', [toks[0:12], toks[12:24], toks[24:34]]))
     return out
 
 
-def parse_magic(src):
-    """Every Magic rule, in one list of (trigger, output)."""
+ACUTE = {'a': 'á', 'e': 'é', 'i': 'í', 'o': 'ó', 'u': 'ú'}
+VOWEL_CYCLE = [('a', 'á', 'à', 'ä'), ('e', 'é', 'è', 'ë'), ('i', 'í', 'ì', 'ï'),
+               ('o', 'ó', 'ò', 'ö'), ('u', 'ú', 'ù', 'ü')]
+ADAPTIVE_KEYS = ('MAGIC', 'MORE', 'ARCANE')
+RULE_MACRO = re.compile(r'\s*HD_(APPEND_THEN|APPEND|REPLACE_THEN|REPLACE|COMPOSE)\s*\(')
+
+
+def macro_args(line, start):
+    """Arguments of the macro call whose '(' ends at `start`, split at top level.
+
+    String-aware on purpose: the rule texts hold slashes, braces and stars, and
+    the trailing comments hold "/*" and "*/" -- a regex that strips comments
+    first eats the rule between them.
+    """
+    args, cur, depth, in_str, i = [], '', 1, False, start
+    while i < len(line):
+        ch = line[i]
+        if in_str:
+            cur += ch
+            if ch == '\\':
+                i += 1
+                cur += line[i]
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+            cur += ch
+        elif ch == '(':
+            depth += 1
+            cur += ch
+        elif ch == ')':
+            depth -= 1
+            if depth == 0:
+                args.append(cur.strip())
+                return args
+            cur += ch
+        elif ch == ',' and depth == 1:
+            args.append(cur.strip())
+            cur = ''
+        else:
+            cur += ch
+        i += 1
+    sys.exit(f'gen-layers: unbalanced rule line: {line!r}')
+
+
+def rule_text(arg):
+    """The C string literal(s) of a rule, as the text that ends up on screen."""
+    text = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', arg))
+    text = text.replace("\\'", "'").replace('\\\\', '\\')
+    return re.sub(r'\^([aeiou])', lambda m: ACUTE[m.group(1)], text)
+
+
+def starter_name(tok):
+    m = re.fullmatch(r'S\((KC_\w+)\)', tok)
+    if m:
+        return SHIFTED[m.group(1)]
+    return KC_NAME.get(tok, label(tok).lower())
+
+
+def parse_rules(src):
+    """Every row of hd_rules[], in table order.
+
+    Each rule gets `full`: the complete text on screen once it has fired,
+    counting the starter where the rule keeps it.
+    """
+    body = re.search(r'static const hd_rule_t hd_rules\[\] = \{\n(.*?)\n\};', src, flags=re.S)
+    if not body:
+        sys.exit('gen-layers: could not find hd_rules[]')
     rules = []
+    for line in body.group(1).splitlines():
+        if not line.strip() or line.strip().startswith('//'):
+            continue
+        m = RULE_MACRO.match(line)
+        if not m:
+            sys.exit(f'gen-layers: cannot read this line of hd_rules[]: {line!r}')
+        kind, args = m.group(1), macro_args(line, m.end())
+        if args[1] not in ADAPTIVE_KEYS:
+            sys.exit(f'gen-layers: unknown adaptive key in {line!r}')
+        rules.append(dict(
+            src=args[0], key=args[1],
+            replace=kind.startswith('REPLACE') or kind == 'COMPOSE',
+            out=XC_CHAR[args[2]] if kind == 'COMPOSE' else rule_text(args[2]),
+            then=args[3] if kind.endswith('_THEN') else None))
 
-    two = re.search(r'hd_magic_completion2\(.*?\{(.*?)\n\}', src, flags=re.S)
-    if two:
-        for trig, a, b in re.findall(
-                r'case (KC_\w+):\s*\*first\s*=\s*(KC_\w+);\s*\*second\s*=\s*(KC_\w+);',
-                two.group(1)):
-            t = label(trig).lower()
-            rules.append((t, t + label(a).lower() + label(b).lower()))
-
-    one = re.search(r'static uint16_t hd_magic_completion\(.*?\{(.*?)\n\}', src, flags=re.S)
-    if not one:
-        sys.exit('gen-layers: could not find hd_magic_completion()')
-    for trig, out in re.findall(r'case (KC_\w+):\s*return (KC_\w+);', one.group(1)):
-        t = label(trig).lower()
-        rules.append((t, t + label(out).lower()))
-
-    if 'hd_magic_word_brief' in src:
-        brief = re.search(r'hd_send_string_unshifted\(is_caps_word_on\(\)\s*\?\s*"[A-Z]+"\s*:\s*"(\w+)"\)', src)
-        if brief:
-            rules.append(('Space', brief.group(1)))
-
-    if re.search(r'trigger == KC_K', src):
-        rules.append(('k', 'q'))
-
-    order = {r: i for i, r in enumerate(MAGIC_NOTES)}
-    rules.sort(key=lambda r: order.get(r, len(order)))
+    arms = {}   # continuation token -> the rule that arms it
+    for r in rules:
+        r['cont'] = r['src'].startswith('HD_AFTER_')
+        if r['cont']:
+            continue
+        r['starter'] = starter_name(r['src'])
+        kept = '' if r['starter'] == 'Space' else r['starter']
+        r['full'] = r['out'] if r['replace'] else kept + r['out']
+        if r['then']:
+            arms[r['then']] = r
+    for r in rules:
+        if not r['cont']:
+            continue
+        first = arms.get(r['src'])
+        if first is None:
+            sys.exit(f'gen-layers: nothing arms {r["src"]}')
+        r['first'] = first
+        r['full'] = (first['full'][:-1] if r['replace'] else first['full']) + r['out']
     return rules
 
 
-def parse_arcane(src):
-    """Arcane trigger -> up to three cycle steps."""
-    vowels = [('a', 'á', 'à', 'ä'), ('e', 'é', 'è', 'ë'), ('i', 'í', 'ì', 'ï'),
-              ('o', 'ó', 'ò', 'ö'), ('u', 'ú', 'ù', 'ü')]
-    body = re.search(r'static bool hd_do_arcane\(void\)\s*\{(.*?)\n\}', src, flags=re.S)
-    if not body:
-        sys.exit('gen-layers: could not find hd_do_arcane()')
-    rows = [list(v) for v in vowels]
-    seen = {v[0] for v in vowels}
+def is_text_starter(rule):
+    return re.fullmatch(r'KC_[A-Z]|KC_SPC', rule['src']) is not None
 
-    def key_for(trig):
-        trig = trig.strip()
-        m = re.fullmatch(r'S\((KC_\w+)\)', trig)
-        if m:
-            return SHIFTED[m.group(1)]
-        return KC_NAME.get(trig, label(trig).lower())
 
-    # Case labels stack: KC_SCLN and KC_DOT both fall through to the middot
-    # return, so collect every label since the last return, not just the
-    # nearest one.
-    pending = []
-    for line in body.group(1).splitlines():
-        cm = re.match(r'\s*case ([^:]+):\s*$', line)
-        if cm:
-            pending.append(cm.group(1))
-            continue
-        rm = re.search(r'HD_SEQ\((XC_\w+)\)', line)
-        if rm:
-            keys = [key_for(t) for t in pending if key_for(t) not in seen]
-            if keys:
-                seen.update(keys)
-                rows.append([' or '.join(keys), XC_CHAR[rm.group(1)], '—', '—'])
-            pending = []
-        elif line.strip().startswith('return'):
-            pending = []
-    return rows
+def base_chords(layers, combos):
+    """Where each chord's badge goes on the base diagram.
+
+    Derived rather than written down: the hand-written version had the x and k
+    badges on each other's fingers for as long as the keymap comment did.
+    """
+    rows = dict(layers)['_BASE_TOKENS']
+    v, h = [], []
+    for keys, out in combos:
+        spots = []
+        for k in keys:
+            hits = [(r, c) for r in range(3) for c, tok in enumerate(rows[r]) if tok == k]
+            if len(hits) != 1:
+                sys.exit(f'gen-layers: chord key {k} is not on the base layer exactly once')
+            spots.append(hits[0])
+        # Right-half display column: rows 0 and 1 hold twelve keys, row 2 ten.
+        def right_col(r, c):
+            return c - 6 if r < 2 else c - 4
+        (r1, c1), (r2, c2) = sorted(spots)
+        left = [c < (6 if r < 2 else 5) for r, c in ((r1, c1), (r2, c2))]
+        if not any(left) and r2 == r1 + 1 and right_col(r1, c1) == right_col(r2, c2):
+            v.append(dict(col=right_col(r1, c1), seam=r1, out=out))
+        elif all(left) and r1 == r2 and (c1, c2) == (3, 4):
+            h.append(dict(row=r1, out=out))
+        else:
+            sys.exit(f'gen-layers: do not know how to draw the chord {keys}')
+    return dict(v=sorted(v, key=lambda d: (d['col'], d['seam'])), h=sorted(h, key=lambda d: d['row']))
 
 
 def parse_combos(src):
@@ -377,7 +417,9 @@ def parse_combos(src):
                      terms.get(idx, ''),
                      COMBO_NOTES.get(arr, '')])
     rows.sort(key=lambda r: (r[2].startswith('left'), r[2]))
-    return rows
+    raw = [([k.strip() for k in arrays[arr].split(',') if k.strip()], label(out).lower())
+           for idx, arr, out in pairs]
+    return rows, raw
 
 
 # --------------------------------------------------------------------------
@@ -393,18 +435,18 @@ def row_js(row):
     return '[' + ','.join(cells) + ']'
 
 
-def emit_layers(layers):
+def emit_layers(layers, chords):
     out = []
-    for n, (name, rows) in enumerate(layers):
+    for n, (name, rows) in enumerate(l for l in layers if l[0] != '_BASE_TOKENS'):
         meta = LAYER_META.get(name)
         if meta is None:
             sys.exit(f'gen-layers: no LAYER_META entry for {name}')
         parts = [f'{{ n:{n}, id:{js(meta["id"])}, name:{js(meta["name"])}, how:{js(meta["how"])},']
         if 'chords' in meta:
             v = ', '.join('{col:%d,seam:%d,out:%s}' % (c['col'], c['seam'], js(c['out']))
-                          for c in meta['chords']['v'])
+                          for c in chords['v'])
             h = ', '.join('{row:%d,out:%s}' % (c['row'], js(c['out']))
-                          for c in meta['chords']['h'])
+                          for c in chords['h'])
             parts.append('  chords:{')
             parts.append(f'    v:[ {v} ],')
             parts.append(f'    h:[ {h} ]')
@@ -419,20 +461,68 @@ def emit_layers(layers):
     return 'const LAYERS = [\n' + ',\n\n'.join(out) + '\n];'
 
 
-def emit_magic(rules):
-    lines = []
-    for trig, out in rules:
-        freq, note = MAGIC_NOTES.get((trig, out), ('—', ''))
-        lines.append(f'  [{js(trig)},{js(out)},{js(freq)},{js(note)}]')
-    for r in MAGIC_EXTRA_ROWS:
-        lines.append('  [' + ','.join(js(x) for x in r) + ']')
-    return 'const MAGIC = [\n' + ',\n'.join(lines) + '\n];'
-
-
-def emit_arc(rows):
-    return ('const ARC = [\n'
+def table_js(name, rows):
+    return (f'const {name} = [\n'
             + ',\n'.join('  [' + ','.join(js(c) for c in r) + ']' for r in rows)
             + '\n];')
+
+
+def cell(rule):
+    """What one adaptive key does to a starter: the text, and how it gets there.
+
+    "text|r" replaces the starter, "text|c" is the accent cycle, "" is unassigned.
+    """
+    if rule is None:
+        return ''
+    return rule['full'] + ('|r' if rule['replace'] else '')
+
+
+def emit_adapt(rules):
+    """One row per starter: what Magic, More and Arcane each leave on screen."""
+    by = {}
+    order = []
+    for r in rules:
+        if r['cont'] or not is_text_starter(r):
+            continue
+        if r['starter'] not in by:
+            by[r['starter']] = {}
+            order.append(r['starter'])
+        by[r['starter']][r['key']] = r
+    cycles = {v[0]: ' '.join(v[1:]) + '|c' for v in VOWEL_CYCLE}
+    for vowel in cycles:
+        if vowel not in by:
+            by[vowel] = {}
+            order.insert(order.index('Space') if 'Space' in order else len(order), vowel)
+    rows = []
+    for starter in order:
+        cells = [cell(by[starter].get(k)) for k in ADAPTIVE_KEYS]
+        if starter in cycles:
+            if cells[2]:
+                sys.exit(f'gen-layers: {starter} has an Arcane rule and an accent cycle')
+            cells[2] = cycles[starter]
+        rows.append([starter] + cells)
+    return table_js('ADAPT', rows)
+
+
+def emit_cont(rules):
+    """Continuations: first press, what it gave, second press, what it becomes."""
+    rows = []
+    for r in rules:
+        if r['cont']:
+            f = r['first']
+            rows.append([f['starter'], f['key'].capitalize(), f['full'],
+                         r['key'].capitalize(), r['full']])
+    return table_js('CONT', rows)
+
+
+def emit_code(rules):
+    rows = [[r['starter'], r['key'].capitalize(), r['full']]
+            for r in rules if not r['cont'] and not is_text_starter(r)]
+    return table_js('CODE', rows)
+
+
+def emit_arc():
+    return table_js('ARC', [list(v) for v in VOWEL_CYCLE])
 
 
 def emit_cb(rows):
@@ -446,11 +536,19 @@ def main():
     tpl = open(TEMPLATE, encoding='utf-8').read()
 
     layers = parse_layers(src)
+    rules = parse_rules(src)
+    combo_rows, combo_raw = parse_combos(src)
+    n_layers = sum(1 for l in layers if l[0] != '_BASE_TOKENS')
     data = {
-        '/*{{LAYERS}}*/': emit_layers(layers),
-        '/*{{MAGIC}}*/': emit_magic(parse_magic(src)),
-        '/*{{ARC}}*/': emit_arc(parse_arcane(src)),
-        '/*{{CB}}*/': emit_cb(parse_combos(src)),
+        '/*{{LAYERS}}*/': emit_layers(layers, base_chords(layers, combo_raw)),
+        '/*{{ADAPT}}*/': emit_adapt(rules),
+        '/*{{CONT}}*/': emit_cont(rules),
+        '/*{{CODE}}*/': emit_code(rules),
+        '/*{{ARC}}*/': emit_arc(),
+        '/*{{CB}}*/': emit_cb(combo_rows),
+        '{{N_RULES}}': str(len(rules)),
+        '{{N_CHORDS}}': str(len(combo_rows)),
+        '{{N_LAYERS}}': str(n_layers),
     }
     html = tpl
     for k, v in data.items():
@@ -471,12 +569,8 @@ def main():
         return 0
 
     open(OUTPUT, 'w', encoding='utf-8').write(html)
-    magic = parse_magic(src)
-    undocumented = [f'{t}+Magic' for t, o in magic if (t, o) not in MAGIC_NOTES]
-    print(f'layers.html: {len(layers)} layers, {len(magic)} Magic rules, '
-          f'{len(parse_arcane(src))} Arcane rows, {len(parse_combos(src))} combos')
-    if undocumented:
-        print('  note: no annotation yet for ' + ', '.join(undocumented))
+    print(f'layers.html: {n_layers} layers, {len(rules)} adaptive rules '
+          f'({sum(r["cont"] for r in rules)} continuations), {len(combo_rows)} chords')
     return 0
 
 

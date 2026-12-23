@@ -1,7 +1,7 @@
 # Vibranium-f — Corne rev4.1 mini
 
 A QMK keymap for `crkbd/rev4_1/mini` (40 keys), built on a Hands Down
-Vibranium-f base with an adaptive Magic key, a dedicated accent key, and a
+Vibranium-f base with three adaptive keys — Magic, More and Arcane — and a
 family of same-finger vertical chords.
 
 ```bash
@@ -26,11 +26,13 @@ against, and it is why several choices look strange out of context:
 - Two ways to type the same letter is a feature, not redundancy, as long as one
   of the two is healthier.
 
-Rules were chosen by measuring an English (Norvig 1-grams), Spanish and Catalan
-(OpenSubtitles) corpus through a model of this specific layout, not by feel.
-Against the previous revision the current set cuts bad motions (same-finger
-bigrams, scissors, lateral stretches) by about 42% in English and 61% in
-Spanish and Catalan, and takes roughly 25% off the left pinky.
+Until the v20.4 redesign the adaptive rules were chosen by measuring an English,
+Spanish and Catalan corpus through a model of this specific layout. They are now
+chosen the other way round: by rehearsing the movements by hand, one word at a
+time, and writing the agreed ones up as a design brief with a text checker.
+Nothing in the current table has been scored against the corpus, and the model's
+objections to some of it are kept [below](#what-the-corpus-model-said) rather
+than deleted.
 
 ## Layers
 
@@ -58,18 +60,17 @@ position, so a high default layer shadows every layer beneath it — putting
 ```text
   X W M G J   ||   Enter   Esc    ./     ,?    '"
   S C N T K   ||   Magic    A      E      I     H
-  F P L D V   ||     R      U    O/Num    Y     B
+  F P L D V   ||   More     U    O/Num    Y     B
 
   extra cols   Lang / Sys        ||   Tab / Sys
   thumbs       CapsWord Arcane R/Num  ||  Repeat/Nav Space/Sym Bspc
 ```
 
-Note `h` is on the **right** pinky home key, not the left. This matters more
-than it sounds: it is why h-digraph completions were never relieving the injured
-hand, and why most of them were dropped.
+Note `h` is on the **right** pinky home key, not the left.
 
-`r` appears twice — on the left inner thumb as `LT(_NUM, KC_R)` and on the right
-index-inner bottom row. Whichever hand is free.
+The only `r` is the left inner thumb, as `LT(_NUM, KC_R)`. The right index-inner
+bottom key held a second one for a while; it shared a finger with `a`, and `ar`
+and `ra` are common. That key is now More.
 
 ### Home-row mods
 
@@ -122,180 +123,212 @@ are already perfect alternation, and chording makes them same-hand.
 | Press together | Gives |
 |---|---|
 | `J` + `G` | `z` |
-| `T` + `K` | `q` — then `q + Magic` for `qu` |
+| `T` + `K` | `q` — then Magic for `qu`, More for `que` |
 
 Windows: 45 ms for the vertical six, 55 ms for the left-hand two.
 
-## Magic
+## Adaptive keys — Magic, More, Arcane
 
-`HD_MAGIC` sits on the right index-inner home key. It appends a completion to
-whatever you typed last, reading both settled taps and still-unresolved tap-hold
-keys, so a fast `t + Magic` still finds its trigger.
+Three keys that act on whatever you tapped immediately before them:
 
-| Type | Gives | EN freq | Note |
+| Key | Where |
+|---|---|
+| Magic (`HD_MAGIC`) | right index-inner, home row |
+| More (`HD_MORE`) | right index-inner, bottom row |
+| Arcane (`HD_ARCANE`) | left middle thumb |
+
+Tap a key, then one of the three. Each cell is the **complete text you end up
+with**. Most rules keep the letter and add to it; the ones marked *for x* replace
+it.
+
+| After | Magic | More | Arcane |
 |---|---|---|---|
-| `Space + Magic` | `the` | 0.705% | word brief — **free lunch**, saves motion *and* left load |
-| `e + Magic` | `es` | 0.990% | biggest relief on the board — ~25% of left-pinky load |
-| `n + Magic` | `ng` | 0.631% | largest single-letter relief |
-| `i + Magic` | `is` | 0.404% | all relief on the left pinky |
-| `s + Magic` | `sta` | 0.313% | **free lunch** — saves motion *and* left-hand load |
-| `r + Magic` | `rs` | 0.298% | left-pinky relief; costs a little motion |
-| `t + Magic` | `ts` | 0.281% | |
-| `c + Magic` | `ck` | 0.158% | |
-| `m + Magic` | `mp` | 0.154% | best-scoring rule in all three languages |
-| `w + Magic` | `wh` | 0.137% | |
-| `g + Magic` | `gh` | 0.129% | |
-| `l + Magic` | `ls` | 0.120% | carried by Catalan |
-| `p + Magic` | `ph` | 0.080% | |
-| `x + Magic` | `xp` | 0.037% | |
-| `d + Magic` | `dv` | 0.035% | advance, advice, advantage |
-| `q + Magic` | `qu` | — | |
-| `k + Magic` | `q` (replaces the `k`) | — | keeps `q` off the symbol layer; Shift gives `Q` |
-| `n + Magic + Magic` | `n't` | — | second press rewrites `ng` into `n't` |
+| `t` | `th` | `ts` | `tsch` |
+| `c` | `ch` | `ck` | `ç` *for c* |
+| `s` | `sh` | `sta` | `ß` *for s* |
+| `w` | `wh` | `with` | |
+| `g` | `gh` | `mal` *for g* | |
+| `j` | | `mil` *for j* | |
+| `v` | `ión` *for v* | `sch` *for v* | |
+| `p` | `ph` | `pf` | |
+| `m` | `mp` | `ment` | `mpl` |
+| `n` | `ng` | `ns` | `ñ` *for n* |
+| `l` | `ls` | `lf` | `ml` *for l* |
+| `h` | `have` | `hat` | `having` |
+| `i` | `is` | `ich` | accent cycle |
+| `a` | `t` *for a* | | accent cycle |
+| `y` | `s` *for y* | | |
+| `e` | `es` | `ex` | accent cycle |
+| `o` `u` | | | accent cycle |
+| `r` | `rs` | | |
+| `x` | `xp` | | |
+| `d` | `dv` | `cs` *for d* | `der` |
+| `k` | `q` *for k* | `nc` *for k* | |
+| `Space` | `the` | `of` | `I` |
 
-`t/c/s + Magic → h` were **dropped**. Since `h` is on the right pinky, those
-rules removed no left-hand work at all, while the follow-through they force
-(Magic and `a` share the right index; Magic to `e` is a lateral stretch) cost
-more motion than every other rule here earns combined — `t → h` alone was worse
-than the rest of the table put together. `th`, `ch` and `sh` need no
-replacement: left-hand letter into right pinky is already one of the cheapest
-transitions on the board. Just type the `h`.
+`a` + Magic and `y` + Magic are a right-hand `t` and `s`: the same letters, one
+extra tap, no left hand. A real, tapped Space is never touched — the three Space
+rules only add the word after it.
 
-`w/g/p → h` survive because they are close to free, and because the muscle
-memory was already there.
+This is section 8 of the v20.4 design brief. The whole table is one array,
+`hd_rules[]` in `keymap.c`, one line per rule; `layers.html` is drawn from it.
 
-`e + Magic → es` is the one rule adopted **against** its ratio. At 3.87 it is
-nearly three times the 1.3 the rest of the table is held to. It is here because
-it removes 1.81 left-hand presses per 100 characters, all of them left pinky —
-about a quarter of the entire load on the worst finger, and 4.4× more than
-anything else available. Roughly 90% of its cost is a single constant,
-`LSBM_COST` in `model3.py`, which that file's own header calls "the knob": the
-right middle-to-index-inner lateral reach. Across the range the file itself
-tests, this rule scores from 1.2 (best on the board) to 6.5 (worst). No corpus
-settles it. If the reach to Magic from `e` starts to feel like work, this is the
-first rule to pull.
+### One more press
 
-Note that `e` also carries Arcane (`é è ë`). They are different keys, so there
-is no functional collision — but `e` is now the only letter with two adaptive
-behaviours on it, and it is the most frequent letter in all three languages.
+What a rule types is finished: its letters never start another rule. These are
+the only exceptions — a second press, straight after the first, that extends or
+rewrites that exact output. The first result appears at once and stays if
+nothing follows.
 
-### Second-step completions
+| Type | You get | Then | You get |
+|---|---|---|---|
+| `k` Magic, or the `T+K` chord | `q` | Magic | `qu` |
+| | | More | `que` |
+| `n` Magic | `ng` | Magic | `n't` |
+| `n` More | `ns` | More | `nl` |
+| `i` Magic | `is` | Magic | `ish` |
+| `l` Magic | `ls` | Magic | `lg` |
+| | | More | `lm` |
+| `l` More | `lf` | More | `lves` |
+| `g` Magic | `gh` | Magic | `gl` |
+| `p` Magic | `ph` | More | `pment` |
+| `t` More | `ts` | More | `tzt` |
+| `d` Arcane | `der` | Magic | `ders` |
 
-Pressing Magic twice on the same trigger replaces the first completion with a
-second. Timer-free — the only way to reach step 2 is another Magic press, so it
-cannot stall waiting for a tap and cannot fire on its own.
+### The four rules it runs on
 
-Only `n` uses it. It pays there because the alternative spelling of `n't` needs
-the right-pinky top row plus a left-index `t`, whereas step 2 is one more press
-of a key the finger is already on. It does **not** pay for ordinary letters,
-where pressing the letter directly always beats a Magic press plus a backspace.
+The engine keeps one piece of state: what the next adaptive press may act on.
+That is a **starter** (a key you physically tapped the instant before), a
+**continuation** (one of the rows above), or nothing.
 
-A second Magic press costs an extra `c(MAGIC, MAGIC)` = 2.0 — pressing the same
-key twice. An earlier model omitted that term and made step-2 letter rules look
-affordable; corrected, `i + Magic + Magic → is` scores 3.28 rather than 1.28,
-well past the 1.3 benchmark. Step 2 only earns a slot when the literal spelling
-is genuinely expensive, and it should hold an output of a *different kind* from
-step 1 — `ng` versus `n't` is a letter cluster versus a contraction, and that
-difference is itself the cue. Two rules that differ only in degree would have to
-be counted, and counting presses is the failure mode this keymap avoids.
+1. **Only a physical tap arms a starter.** A key resolved as a *hold* types
+   nothing and arms nothing — QMK delivers that press with `tap.count == 0`. A
+   chord's output is a letter nobody pressed and arms nothing, so `E+O` gives
+   `v` and Magic leaves it alone; the single exception is the `q` of `T+K`. A
+   key pressed under Ctrl, Alt or Gui is a command, not text: `Ctrl+V`, release,
+   Magic must not backspace into what was just pasted.
+2. **Generated text is terminal.** The `s` of `ts` cannot become `sh`, the `h` of
+   `tsch` cannot become `have`, an accented vowel cannot take `es`. The only way
+   on is a continuation the rule names itself.
+3. **Every other press closes the context** — a letter, punctuation, Space,
+   Repeat, Backspace, an arrow, a layer key, any modifier, even if released
+   again before the request. So an adaptive key only ever acts on the keystroke
+   directly before it, and a stale Backspace is impossible. A press that has no
+   rule closes it too: `d` Arcane More Magic is `der`, not `ders`. Releases
+   never count, and neither does a pause.
 
-### State-machine invariants
+   Shift is deliberately no exception. When QMK resolves a home-row `T` or `A`
+   as a hold although a tap was meant, the letter *before* it would otherwise
+   stay armed, and the adaptive key rolled inside that hold would rewrite it —
+   `b a` + `T`-as-Shift + Magic gave `bT`. Closing turns that misfire into
+   nothing at all. A Shift held from *before* the starter is unaffected and can
+   be let go at any point.
+4. **No timers.** The previous engine kept a 220 ms "pending" window for
+   tap-hold keys, and whether a second Magic worked depended on how fast the
+   pair was typed. It is gone. QMK delivers key records in order, and a tap-hold
+   only once it is resolved, so by the time an adaptive key is processed its
+   starter has already been delivered.
 
-Four rules the adaptive-key code depends on. All four were violated at some
-point, and each violation ate a character or latched a key.
+That last point settles one thing the brief leaves open. It asks for a starter
+that is still pending to be replaced directly, and one already sent to be
+erased first. In QMK the first case does not exist: the starter has always
+reached the host. Every replacement is therefore **one Backspace with no
+modifiers, then the text** (`hd_tap_bspc_unmodded()` — a held Ctrl would make it
+delete a whole word).
 
-1. **Only a tap may arm a pending trigger.** QMK delivers a tap-hold press
-   record once resolved, with `tap.count == 0` for a hold. Without that test a
-   key merely *held* as a mod or layer armed its tap letter — holding `Space`
-   for `_SYM` to type `->` then pressing Magic injected the word `the`.
-2. **A newer keystroke invalidates a pending one.** `hd_magic_get_trigger()`
-   prefers pending unconditionally, so a stale pending outranked the letter
-   actually typed last for a full 220 ms: `e x Magic` gave `exs`, not `exp`.
-   Cleared in the plain-key branch only — *not* in `hd_magic_push()`, which also
-   runs from inside the emission helpers, where clearing would break the
-   consumed-pending release check and disarm the step-2 cycle.
-3. **Never `return false` from a tap-hold release.** That skips
-   `process_record_handler`, which is where QMK retires the tap, so the letter
-   stayed registered in the HID report forever. Skip the bookkeeping instead.
-   Same defect latched `KC_F24` after *every* Repeat tap.
-4. **Strip mods before the backspace, not just before the emission.**
-   `tap_code()` sends the current report, so a held Ctrl made the erase
-   `Ctrl+Backspace` and deleted a whole word. Use `hd_tap_bspc_unmodded()`.
+**Case.** Shift on the starter capitalises the first letter of a replacement
+(`Shift+V` Magic → `Ión`), whether Shift is released first or held through the
+request. Text added after a starter is lowercase. Caps Word capitalises all of
+it and stays on. Everything is typed with no modifiers held and the modifiers
+are put back afterwards.
 
 **Caps Word needs explicit handling.** Its shift is a *weak* mod, and
-`quantum/action.c:95-98` clears weak mods on every press before the
-`process_record` chain — then `return false` skips `process_caps_word`, so
-nothing re-adds it. Any path that emits a letter must consult
-`is_caps_word_on()` itself. `hd_compose_send()` must additionally *clear* weak
-mods: a leaked shift turned `Compose , c` into `Compose < C`, which matches
-nothing, so the sequence aborted and the already-backspaced trigger was gone.
+`quantum/action.c` clears weak mods on every press before the `process_record`
+chain — then `return false` skips `process_caps_word`, so nothing re-adds it.
+Any path that emits a letter must consult `is_caps_word_on()` itself.
+`hd_compose_send()` must additionally *clear* weak mods: a leaked shift turned
+`Compose , c` into `Compose < C`, which matches nothing, so the sequence aborted
+and the already-backspaced trigger was gone.
 
-### Chained Magic is inert by design
+**Never `return false` from a tap-hold release.** That skips
+`process_record_handler`, which is where QMK retires the tap, so the letter
+stays registered in the HID report. The tracking at the bottom of
+`process_record_user` acts on presses only for this reason.
 
-`hd_magic_send()` pushes what it emitted as the new history key, so without a
-guard a second Magic re-enters with the *completion* as its trigger. Several
-completions are themselves triggers, which produced silent nonsense: `m + Magic
-+ Magic` gave `mph`, `x + Magic + Magic` gave `xph`, and `c + Magic + Magic`
-gave `cq` — the emitted `k` hit the replacement-style `k → q` rule and ate a
-character that was already correct. A second Magic with no step-2 rule now does
-nothing. `k + Magic + Magic → qu` still works, because `k → q` is
-replacement-style and does not arm a step.
+### The accent cycle
 
-### Code and punctuation Magic
-
-| Type | Gives |
-|---|---|
-| `. + Magic` | `./` |
-| `- + Magic` | `->` |
-| `/ + Magic` | `/*` |
-| `* + Magic` | `*/` |
-| `, + Magic` | comma + space |
-| `: + Magic` | colon + space |
-| `! + Magic` | `!=` |
-| `< + Magic` | `<=` |
-| `> + Magic` | `>=` |
-| `~ + Magic` | `~/` |
-| `$ + Magic` | `${}` with the cursor placed inside |
-
-## Arcane — accents
-
-`HD_ARCANE` is on the **left middle thumb**. Accents used to ride on Magic,
-which forced a chain of proxy triggers (`x → ç`, `y → ñ`, `z → ß`) to dodge
-collisions with the letter rules. A separate key removes every collision, so the
-natural trigger works directly.
+On a vowel, Arcane replaces it with its accented form; each further Arcane moves
+to the next mark.
 
 | Type | Once | Twice | Three times |
 |---|---|---|---|
 | `a` `e` `i` `o` `u` | `á é í ó ú` | `à è ì ò ù` | `ä ë ï ö ü` |
-| `n` | `ñ` | | |
-| `c` | `ç` | | |
-| `s` | `ß` | | |
-| `1` | `¡` | | |
-| `?` | `¿` | | |
-| `@` | `€` | | |
-| `.` or `;` | `·` | | |
 
-Shift on the trigger gives the capital, and **the case is latched for the whole
+Shift on the vowel gives the capital, and **the case is latched for the whole
 cycle**: `A` + Arcane + Arcane + Arcane gives `Á À Ä`, not `Á à ä`. The Shift
-that capitalised the trigger is released long before the second press, so the
-case cannot be re-derived per press — it is decided once, when the cycle starts.
-A Shift deliberately held during a cycling press can still force upper.
+that capitalised the vowel is released long before the second press, so the
+case cannot be re-derived per press.
 
-The non-vowel triggers have nothing to cycle to, so a second Arcane on one of
-them is a no-op rather than a re-emit.
+`ñ`, `ç` and `ß` have nothing to cycle to; a second Arcane on one of them does
+nothing. `_LANG` remains as an explicit one-shot layer with the same
+characters, laid out one row per mark.
 
-The vowel cycle is replacement-style: it backspaces and re-sends, so it is
-timer-free like the Magic cycle above.
+**Known cost:** Arcane is a left-thumb key. As an accent key alone it pushed
+left-thumb share from 4.0% to 6.5% in Spanish and 4.3% to 6.9% in Catalan. It
+now also carries six letter rules — `tsch`, `mpl`, `ml`, `having`, `der`, `I` —
+and each use is one more left-thumb press that those figures do not include.
+Given the tendonitis this is the place the design spends left-hand budget
+rather than saving it. Every one of those six has a spelling that avoids the
+thumb.
 
-`_LANG` remains as an explicit one-shot layer with the same characters, laid out
-one row per mark. Arcane is faster day to day because it works from the letter
-you already typed; the layer is there when you would rather point at it.
+### Code and punctuation
 
-**Known cost:** the accent load lands on the left thumb, which pushes left-thumb
-share from 4.0% to 6.5% in Spanish and 4.3% to 6.9% in Catalan. Given the
-tendonitis this is the one place the current design spends left-hand budget
-rather than saving it. If it becomes a problem, the alternative host is a
-right-pinky vertical chord (`'` + `h`), which is deliberately left free.
+The same keys after a symbol. Symbols count from any layer.
+
+| Type | Gives | | Type | Gives |
+|---|---|---|---|---|
+| `.` Magic | `./` | | `<` Magic | `<=` |
+| `-` Magic | `->` | | `>` Magic | `>=` |
+| `/` Magic | `/*` | | `~` Magic | `~/` |
+| `*` Magic | `*/` | | `$` Magic | `${}` with the cursor inside |
+| `,` Magic | comma + space | | `1` Arcane | `¡` |
+| `:` Magic | colon + space | | `?` Arcane | `¿` |
+| `!` Magic | `!=` | | `@` Arcane | `€` |
+| `.` or `;` Arcane | `·` | | | |
+
+**One conflict with the brief.** It says to keep these handlers, and its checker
+does not model them: six of its checks expect an adaptive key after Period to
+do nothing (`i Magic Period Magic` → `is.`). The firmware keeps the handlers, so
+that types `is./`. The six are listed in `tests/cases/deviations.tsv`; deleting
+the two `KC_DOT` rows from `hd_rules[]` settles it the other way.
+
+### What the corpus model said
+
+The measured table this one replaced argued against some of what is now
+assigned. The brief overrules it on rehearsal; the measurements are still the
+measurements, and these are the first rules to look at if one stops earning its
+place.
+
+- **`t` `c` `s` + Magic → `h`.** `h` is on the right pinky, so these remove no
+  left-hand work, and the follow-through they force (Magic and `a` share the
+  right index; Magic to `e` is a lateral stretch) scored worse than the rest of
+  the old table earned.
+- **`h` + anything.** Everything after `h` is a right-hand vowel. `have` measured
+  −0.02 pp of left-hand load, against −1.78 pp for `e` → `es`.
+- **Word briefs after Space.** `of` alternates hands and cost 0.5 typed in full,
+  against 1.0 for the round trip through an adaptive key.
+- **Second presses.** Pressing the same key twice was costed at a flat +2.0.
+- **`e` + Magic → `es`** was adopted against its ratio from the start, for the
+  left pinky. Most of its cost is the right middle-to-index-inner reach.
+
+### Changing a rule
+
+Edit `hd_rules[]`, then:
+
+```bash
+tests/run.sh             # the brief's checks, against this keymap.c
+python3 gen-layers.py    # redraw layers.html
+```
 
 ## Repeat / Nav
 
@@ -303,14 +336,22 @@ right-pinky vertical chord (`'` + `h`), which is deliberately left free.
 #define REP_NAV LT(_NAV, KC_F24)
 ```
 
-Tap repeats the last key, hold opens `_NAV`. `_NAV` also carries `QK_AREP`
-(alt-repeat) on the right inner thumb, which repeats the last key's complement
-rather than the key itself.
+Tap repeats, hold opens `_NAV`. `_NAV` also carries `QK_AREP` (alt-repeat) on the
+right inner thumb, which repeats the last key's complement rather than the key
+itself.
+
+Repeat copies **the last character that reached the host, in the case it had**.
+After a key you pressed, that is the key with the mods held at the time. After
+an adaptive rule it is the rule's last letter — `t` Arcane Repeat is `tschh`,
+`Shift+A` Magic Repeat is `TT`. After a Compose character it is that character:
+`c` Arcane Repeat is `çç`. Repeat closes the adaptive context like any other
+key.
 
 Repeat is a private implementation (`hd_do_repeat`), not QMK's built-in, because
 calling `tap_code16(QK_REP)` from a custom dual-role key does not reliably work.
 `REPEAT_KEY_ENABLE` stays on for `QK_AREP` and
-`get_alt_repeat_key_keycode_user`.
+`get_alt_repeat_key_keycode_user`. The tap side of `REP_NAV` must never reach
+QMK: letting it through registered `KC_F24` and never released it.
 
 **Priority:** Nav quality beats perfect ultra-fast Repeat edge cases. Do not make
 Nav worse to fix a rare Repeat timing issue.
@@ -329,34 +370,15 @@ immediately holding it gives the hold action rather than auto-repeating the tap
 `_NUM`. `FLOW_TAP_TERM 150` forces a tap when you are already typing fast, which
 is most of what keeps the home-row mods usable.
 
-### Word briefs — one, not a family
-
-`Space + Magic → "the"` is the only one. It is negative on both axes (EN dMot
-−0.35, dLeft −0.71pp), which almost nothing else manages, and it is the most
-common word in English so there is nothing to memorise. Space alone is
-untouched, so the most-pressed key on the board does not become a decision
-point.
-
-The family was rejected twice before, and only the *cycle* form deserved that.
-A counted chain on space — press twice for `and`, four times for the Catalan
-one — makes position arbitrary across three languages. A single rule does not.
-
-Most short words cannot benefit at all: `de`, `no`, `la`, `el`, `es`, `en`, `un`,
-`of`, `to` each cost **0.5** to type in full because the layout alternates hands
-on them, while a Magic round trip from space costs **1.0**. Only words above 1.0
-literal are candidates, which is why `the` (1.5) and `and` (1.5) are the whole
-English shortlist.
-
-`and` would fit on step 2 at ratio 0.75 — under the 1.3 benchmark — but it costs
-a counted press, so it is deliberately not there. The hook exists:
-`hd_magic_word_brief()` arms `hd_magic_cycle_key = KC_SPC`, so a step 2 would be
-tested exactly the way `n't` tests `KC_N`.
-
-**`h + Magic` was measured and rejected.** Every 1-, 2- and 3-letter
-continuation of `h` was searched; the best rule that exists is `h → er` at
-−0.07pp, and `have` is −0.02pp. `e → es` delivers −1.78pp, twenty-five times
-more. This is the same structural fact that killed the h-digraphs: everything
-following `h` is a right-hand vowel, so there is no left-hand work to remove.
+**Not covered by Flow Tap: the key after an adaptive key.** Flow Tap forces a
+tap only when the *previous* key was a letter, Space or one of a few punctuation
+keys. Magic, More and Arcane are none of those, so a home-row letter typed
+straight after one is decided by the tapping term and Permissive Hold alone —
+`t` Magic `e` `n`, with `n` rolled inside `e`, can come out as `th` and Gui+N.
+This was already true of Magic; the redesign makes the sequence far more
+common. The fix is one function, `is_flow_tap_key()`, and it is deliberately
+not applied: the brief asks for tap-hold behaviour to be left exactly as it is.
+Check it on the keyboard first.
 
 ## No Calm Mode, and why
 
@@ -365,7 +387,7 @@ Boring Mode before it, which disabled Magic wholesale — the left middle thumb
 that one occupied became Arcane.
 
 Both guarded a system that cannot misfire. Every adaptive rule here needs an
-explicit press of a dedicated key, `Magic` or `Arcane`: no timers, no
+explicit press of a dedicated key — `Magic`, `More` or `Arcane`: no timers, no
 heuristics, no autocorrect. "Turn off the clever stuff" is just "don't press
 the clever key."
 
@@ -382,7 +404,8 @@ and that already has `CM_TOGG` on the Sys layer — one key to the left of where
 ## Accented characters — Compose, not Unicode
 
 Every accented character goes out as a **Compose sequence**: three keycodes,
-`Compose` then two ordinary characters, e.g. `Compose ' a` → `á`.
+`Compose` then two ordinary characters, e.g. `Compose ' a` → `á`. That includes
+the `ó` inside `v` + Magic → `ión`, which is typed as `i`, `Compose ' o`, `n`.
 
 This replaced QMK's `UNICODE_MODE_LINUX`, which types `Ctrl+Shift+U`, then the
 hex codepoint, then `Enter`, and needs an IBus daemon to intercept all of that
@@ -444,18 +467,53 @@ and they assume the **`us`** base layout — which is group 0 in
 `kb_layout=us,es`. Switching to the `es` group breaks them, but it breaks every
 symbol key on the board too, so it is not a new problem.
 
+## Testing
+
+```bash
+tests/run.sh                        # every case file
+tests/run.sh --trace "y Magic a g a Magic"
+```
+
+`tests/sim/sim.c` compiles `keymap.c` itself — the same `process_record_user()`
+that goes on the board — against a thin QMK stand-in, feeds it key events, and
+models what a US-layout host with `compose:menu` would display. Each case runs
+as settled taps and as rolled taps (every key released only after the next is
+pressed), and cases with a Shift run with it released early and with it held
+through the request. A Backspace or Compose key sent with a modifier held, a
+Backspace past the start of the text, or a modifier left down at the end fails
+the case whatever the text says.
+
+| File | What it holds |
+|---|---|
+| `cases/brief-design.tsv` | every text check in the v20.4 design brief |
+| `cases/brief-boundaries.tsv` | the boundary cases its route checker generates |
+| `cases/brief-routes.tsv` | the 108 review routes of the v20.2 handoff |
+| `cases/brief-decisions.tsv` | the twelve extra rows of the v20.4 decisions note |
+| `cases/firmware.tsv` | hand-written: stale context, commands, holds, the accent cycle, the code rules |
+| `cases/deviations.tsv` | where the firmware deliberately differs from the brief, and why |
+
+`tests/extract-cases.py` regenerates the three generated files from a brief and
+its checker; the briefs themselves live outside the repository.
+
+**What this does not test.** The simulator starts from *resolved* events: a
+token `t` means QMK already decided it was a tap. It says nothing about whether
+a given roll resolves as a tap or a hold, whether `T+K` is recognised inside
+55 ms, whether a key pressed while a chord is still pending lands in the right
+order, whether Compose arrives, or whether any of it is comfortable. Those need
+the keyboard.
+
+It needs a C compiler; on NixOS, `nix-shell -p gcc --run tests/run.sh`.
+
 ## Tools
 
 - **`layers.html`** — all eight layers drawn in physical column order, with the
-  Magic, Arcane and chord tables. Self-contained; open it in any browser.
+  adaptive-key, accent and chord tables. Self-contained; open it in any browser.
+  Generated: `python3 gen-layers.py` rewrites it from `keymap.c`, and
+  `python3 gen-layers.py --check` exits 1 if it is stale.
 - **`check-layers.py`** — prints every layer from `keymap.c` in physical column
   order. The `keymaps[]` arrays interleave the two halves and store the right
-  half innermost-first, which is easy to mis-read by eye; run this to check a
-  diagram against the firmware rather than against memory.
-
-  ```bash
-  python3 check-layers.py
-  ```
+  half innermost-first, which is easy to mis-read by eye.
+- **`tests/`** — see Testing above.
 
 ## Loose ends
 
@@ -464,14 +522,9 @@ Things that are true right now and might not be intended:
 - `SEL_WORD`, `SEL_LINE` and `KILL_LINE` are implemented in
   `process_record_user` but are not on any layer, so they are unreachable.
   `REDO`, `ALT_STAB` and `SELW_L` are defined but unused.
-- `r + Magic → s` fires from either `r` key. It is only a win from the left
-  thumb; from the right index-inner `r`, `r → Magic` is a same-finger bigram and
-  the rule is a net loss. The firmware cannot currently tell the two apart —
-  both normalise to `KC_R`.
-- The right index-inner vertical chord (`Magic` + `r`) is unassigned. It is the
-  obvious home for a second adaptive key, but every letter-completion candidate
-  measured badly there: the chord pays its own cost *on top of* the same
-  follow-through tax Magic pays, so it wants low-frequency, high-cost-per-use
-  content rather than letters.
-- `layers.html` is generated by hand, not from `keymap.c`. Changing the layout
-  means updating it too — `check-layers.py` will tell you if they have drifted.
+- The plain `q` on `_SYM` no longer takes Magic for `qu`. The brief limits the
+  suffixes to the two text routes, `k` + Magic and `T+K`.
+- An accented vowel no longer takes Magic: `e` Arcane Magic used to give `és`
+  as a side effect of how history was kept. The brief rules it out.
+- The mirrored accents of the design notes (hold a punctuation key, tap a
+  left-hand letter) are not implemented. The brief keeps them separate.

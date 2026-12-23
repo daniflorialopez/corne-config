@@ -111,6 +111,7 @@ enum custom_keycodes {
     P_QUOT_DQUO,
 
     HD_MAGIC,
+    HD_MORE,
     HD_ARCANE,
     SEL_WORD,
     SEL_LINE,
@@ -195,7 +196,7 @@ enum combo_events {
 };
 
 const uint16_t PROGMEM z_combo[]  = {KC_J,  KC_G, COMBO_END}; // JG -> Z
-const uint16_t PROGMEM qu_combo[] = {HRM_T, KC_K, COMBO_END}; // TK -> Q. Use q + Magic for qu.
+const uint16_t PROGMEM qu_combo[] = {HRM_T, KC_K, COMBO_END}; // TK -> Q. Then Magic for qu, More for que.
 
 // Right-hand same-finger vertical combos: alternate homes for x s f j k v.
 //
@@ -380,24 +381,6 @@ static inline bool hd_shifted(void) {
     return (get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT;
 }
 
-// Literal-string emission. Weak mods are stripped too: a leaked Caps Word Shift
-// would rewrite the punctuation inside the string ("'t" becomes '"t'). Callers
-// that want an uppercase form pass one -- see hd_magic_word_brief().
-static void hd_send_string_unshifted(const char *str) {
-    uint8_t mods = get_mods();
-    uint8_t oneshot_mods = get_oneshot_mods();
-    uint8_t weak_mods = get_weak_mods();
-    set_mods(mods & ~MOD_MASK_SHIFT);
-    set_oneshot_mods(oneshot_mods & ~MOD_MASK_SHIFT);
-    set_weak_mods(weak_mods & ~MOD_MASK_SHIFT);
-    send_keyboard_report();
-    send_string(str);
-    set_mods(mods);
-    set_oneshot_mods(oneshot_mods & ~MOD_MASK_SHIFT);
-    set_weak_mods(weak_mods);
-    send_keyboard_report();
-}
-
 // Emit one Compose sequence. Every modifier is stripped for the whole run,
 // not just Shift: xkbcommon matches on the character each keypress produces,
 // so a held Shift turns ' into " and a held Ctrl suppresses the character
@@ -457,127 +440,169 @@ static const hd_compose_seq_t *hd_accented_vowel_seq(uint16_t base, uint8_t step
 }
 
 // -----------------------------------------------------------------------------
-// Key history shared by Magic and Arcane
+// Repeat memory
 // -----------------------------------------------------------------------------
-// Both keys read the same "what did you type last" state. hd_magic_pending
-// holds a tap-hold key that QMK has not resolved yet, so a fast letter + Magic
-// still finds its trigger.
+// A private Repeat, because REP_NAV is a custom dual-role key and calling
+// tap_code16(QK_REP) from one does not reliably invoke QMK's built-in feature.
+//
+// It remembers the last CHARACTER THAT REACHED THE HOST, in the case it had:
+// either a keycode (which may carry S()) plus the mods held with it, or one
+// Compose character. The adaptive keys write here after every emission, so
+// Repeat after "tsch" gives another h, and Repeat after a c-cedilla gives
+// another c-cedilla rather than a bare c.
+static uint16_t                hd_repeat_last        = KC_NO;
+static uint8_t                 hd_repeat_mods        = 0;
+static const hd_compose_seq_t *hd_repeat_seq         = NULL;
+static bool                    hd_repeat_seq_shifted = false;
 
-static uint16_t hd_magic_last = KC_NO;
-static uint16_t hd_lang_cycle_key = KC_NO;
-static uint8_t hd_lang_cycle_step = 0;
-static bool hd_lang_cycle_active = false;
-static bool hd_lang_cycle_shifted = false;
-static uint16_t hd_magic_cycle_key = KC_NO;
-
-#define HD_MAGIC_PENDING_TERM 220
-
-static uint16_t hd_magic_pending = KC_NO;
-static uint16_t hd_magic_pending_timer = 0;
-static bool     hd_magic_pending_consumed = false;
-static uint8_t  hd_magic_last_mods = 0;
-static uint8_t  hd_magic_pending_mods = 0;
-
-static void hd_magic_clear_history(void) {
-    hd_magic_last = KC_NO;
-    hd_magic_pending = KC_NO;
-    hd_magic_pending_consumed = false;
-    hd_magic_last_mods = 0;
-    hd_magic_pending_mods = 0;
-    hd_lang_cycle_key = KC_NO;
-    hd_lang_cycle_step = 0;
-    hd_lang_cycle_active = false;
-    hd_lang_cycle_shifted = false;
-    hd_magic_cycle_key = KC_NO;
-}
-
-// Drop a pending trigger outright. Deliberately NOT folded into
-// hd_magic_push(): push also runs from inside the emission helpers, and
-// clearing there would stop hd_should_suppress_consumed_pending() from
-// recognising the release of the key the completion just consumed -- which
-// would then push the trigger letter back over the completion and disarm the
-// step-2 cycle. Only a genuinely newer keystroke may invalidate a pending.
-static void hd_magic_forget_pending(void) {
-    hd_magic_pending = KC_NO;
-    hd_magic_pending_consumed = false;
-    hd_magic_pending_mods = 0;
-}
-
-static void hd_magic_set_pending(uint16_t keycode) {
+// A key the user pressed: keep the mods that were held with it.
+static void hd_repeat_remember(uint16_t keycode) {
     if (keycode == KC_NO) {
         return;
     }
-    hd_magic_pending = keycode;
-    hd_magic_pending_timer = timer_read();
-    hd_magic_pending_consumed = false;
-    hd_magic_pending_mods = get_mods() | get_oneshot_mods();
+    hd_repeat_last = keycode;
+    hd_repeat_mods = get_mods() | get_oneshot_mods();
+    hd_repeat_seq  = NULL;
 }
 
-static uint16_t hd_normalize_history_key(uint16_t keycode);
-
-static uint16_t hd_magic_get_trigger(bool *used_pending) {
-    // hd_magic_consume_pending() only sets the consumed flag; it deliberately
-    // leaves hd_magic_pending alone so the tap-hold release path can still
-    // recognise and suppress it. That makes checking the flag here mandatory.
-    // Without it a pending trigger stays live for the rest of its 220 ms and a
-    // SECOND Magic re-reads it instead of the completion that was just emitted:
-    // n + Magic + Magic returned "ngg" rather than "n't", because the step-2
-    // test wants trigger == KC_G and kept seeing KC_N. Same for t/l/r ("tss",
-    // "lss", "rss"). The timer runs from the LETTER press, not from the first
-    // Magic, so whether step 2 worked was decided by how fast the pair was
-    // typed -- a race, in the one feature that is supposed to be timer-free.
-    if (hd_magic_pending != KC_NO && !hd_magic_pending_consumed &&
-        timer_elapsed(hd_magic_pending_timer) <= HD_MAGIC_PENDING_TERM) {
-        if (used_pending) {
-            *used_pending = true;
-        }
-        return hd_magic_pending;
-    }
-
-    if (used_pending) {
-        *used_pending = false;
-    }
-    return hd_magic_last;
+// A character the firmware typed: its case is already in the keycode.
+static void hd_repeat_remember_emitted(uint16_t keycode) {
+    hd_repeat_last = keycode;
+    hd_repeat_mods = 0;
+    hd_repeat_seq  = NULL;
 }
 
-static void hd_magic_consume_pending(void) {
-    if (hd_magic_pending != KC_NO) {
-        hd_magic_pending_consumed = true;
-    }
+static void hd_repeat_remember_seq(const hd_compose_seq_t *seq, bool shifted) {
+    hd_repeat_seq         = seq;
+    hd_repeat_seq_shifted = shifted;
 }
 
-static bool hd_should_suppress_consumed_pending(uint16_t keycode) {
-    uint16_t hist = hd_normalize_history_key(keycode);
-    if (hd_magic_pending_consumed && hist != KC_NO && hist == hd_magic_pending) {
-        hd_magic_pending = KC_NO;
-        hd_magic_pending_consumed = false;
-        hd_magic_pending_mods = 0;
-        return true;
-    }
-    return false;
-}
-
-static bool hd_magic_trigger_shifted(bool used_pending) {
-    uint8_t trigger_mods = used_pending ? hd_magic_pending_mods : hd_magic_last_mods;
-    // is_caps_word_on() has to be consulted explicitly: Caps Word's shift is a
-    // WEAK mod and QMK has already cleared it by the time this runs. Without
-    // it, k + Magic mid-CAPS-WORD replaced the K with a lowercase q, and
-    // n + Arcane gave a lowercase enye.
-    return is_caps_word_on() ||
-           ((trigger_mods | get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT) != 0;
-}
-
-static void hd_magic_push(uint16_t keycode) {
-    if (keycode == KC_NO) {
+static void hd_do_repeat(void) {
+    if (hd_repeat_seq != NULL) {
+        hd_compose_send(hd_repeat_seq, hd_repeat_seq_shifted);
         return;
     }
-    hd_magic_last = keycode;
-    hd_magic_last_mods = get_mods() | get_oneshot_mods();
-    hd_lang_cycle_active = false;
-    hd_magic_cycle_key = KC_NO;
+    if (hd_repeat_last == KC_NO) {
+        return;
+    }
+
+    uint8_t mods         = get_mods();
+    uint8_t oneshot_mods = get_oneshot_mods();
+    uint8_t extra        = hd_repeat_mods;
+
+    // Repeat returns false from process_record_user, so Caps Word never sees
+    // it and never re-adds its weak Shift. Put it back by hand.
+    if (hd_caps_letter(hd_repeat_last)) {
+        extra |= MOD_BIT(KC_LSFT);
+    }
+
+    // Approximate QMK Repeat behavior: remembered mods are combined with mods
+    // currently held while pressing Repeat.
+    set_mods(mods | oneshot_mods | extra);
+    set_oneshot_mods(0);
+    send_keyboard_report();
+
+    tap_code16(hd_repeat_last);
+
+    set_mods(mods);
+    set_oneshot_mods(oneshot_mods);
+    send_keyboard_report();
 }
 
-static uint16_t hd_normalize_history_key(uint16_t keycode) {
+// -----------------------------------------------------------------------------
+// Adaptive keys: Magic, More, Arcane
+// -----------------------------------------------------------------------------
+// Three keys that act on what was typed immediately before them:
+//
+//   Magic   right index-inner, home row
+//   More    right index-inner, bottom row
+//   Arcane  left middle thumb
+//
+// The whole design rests on ONE piece of state, hd_ctx: what the next adaptive
+// press is allowed to act on. It is either
+//
+//   - a STARTER: a key the user physically tapped, the instant before, or
+//   - a CONTINUATION token: "the last thing typed was this exact rule's
+//     output", which a handful of rules may extend once, or
+//   - nothing.
+//
+// Four invariants follow from that, and every rule depends on them:
+//
+// 1. Only a physical tap arms a starter. A key resolved as a HOLD types
+//    nothing and arms nothing; a chord's output is a letter nobody pressed and
+//    arms nothing (the one exception is q, see HD_AFTER_Q); a key pressed with
+//    Ctrl, Alt or Gui is a command, not text.
+// 2. Generated text is terminal. Whatever a rule types is never itself a
+//    starter -- the s of "ts" cannot become "sh". The only way on is a
+//    continuation the rule names explicitly in its `then` field.
+// 3. Every other press closes the context: a letter, punctuation, Space,
+//    Repeat, Backspace, an arrow, a layer key, any modifier. So an adaptive
+//    key can only ever act on the keystroke directly before it, and a stale
+//    Backspace is impossible. Shift is deliberately no exception. When QMK
+//    resolves a home-row T or A as a hold although a tap was meant, the letter
+//    BEFORE it would otherwise stay armed, and the adaptive key rolled inside
+//    that hold would rewrite it: "b a" + T-as-Shift + Magic gave "bT". Closing
+//    the context turns that misfire into a no-op. Releases never count, so a
+//    Shift held from before the starter can be let go at any point.
+// 4. No timers. The old engine kept a 220 ms "pending" window for tap-hold
+//    keys; it is gone. QMK delivers records in order and only once a tap-hold
+//    is resolved, so by the time an adaptive key is processed its starter has
+//    always been delivered -- and already sent to the host. That is also why
+//    every replacement is "one unmodified Backspace, then the text": there is
+//    no window in which the starter could still be held back.
+//
+// An adaptive press with no rule for the current context does nothing, but it
+// still spends the context: "d Arcane More Magic" is "der", not "ders".
+
+#define HD_ON_MAGIC  0
+#define HD_ON_MORE   1
+#define HD_ON_ARCANE 2
+
+// Continuation tokens. They share hd_ctx with starter keycodes, so they sit
+// far above anything hd_starter_keycode() can return.
+enum hd_after {
+    HD_AFTER_Q = 0xF000,  // a text q: k + Magic, or the T+K chord
+    HD_AFTER_NG,          // n + Magic
+    HD_AFTER_NS,          // n + More
+    HD_AFTER_IS,          // i + Magic
+    HD_AFTER_LS,          // l + Magic
+    HD_AFTER_LF,          // l + More
+    HD_AFTER_GH,          // g + Magic
+    HD_AFTER_PH,          // p + Magic
+    HD_AFTER_TS,          // t + More
+    HD_AFTER_DER,         // d + Arcane
+    HD_AFTER_ACCENT       // a vowel Arcane has accented; only Arcane continues
+};
+
+static uint16_t hd_ctx         = KC_NO;
+static bool     hd_ctx_shifted = false;
+
+// The accent cycle. The case is latched when the cycle starts: the Shift that
+// capitalised the vowel is released long before the second Arcane press, so it
+// cannot be re-derived per press.
+static uint16_t hd_accent_base  = KC_NO;
+static uint8_t  hd_accent_step  = 0;
+static bool     hd_accent_upper = false;
+
+static void hd_ctx_clear(void) {
+    hd_ctx         = KC_NO;
+    hd_ctx_shifted = false;
+}
+
+// Invariant 1, the modifier half: a key typed under Ctrl, Alt or Gui is a
+// command. Arming it let "Ctrl+V, release, Magic" backspace into the document
+// that had just been pasted into.
+static void hd_arm(uint16_t key) {
+    if (key == KC_NO || ((get_mods() | get_oneshot_mods()) & MOD_MASK_CAG)) {
+        return;
+    }
+    hd_ctx         = key;
+    hd_ctx_shifted = hd_shifted();
+}
+
+// What a key press types, as a starter: the tap side of the dual-role keys,
+// letters, digits and the punctuation the code rules use. KC_NO for the rest.
+static uint16_t hd_starter_keycode(uint16_t keycode) {
     switch (keycode) {
         // Home-row mod taps.
         case HRM_S: return KC_S;
@@ -595,19 +620,14 @@ static uint16_t hd_normalize_history_key(uint16_t keycode) {
         case SPC_SYM: return KC_SPC;
 
         // Letters.
-        case KC_A: case KC_B: case KC_C: case KC_D: case KC_E: case KC_F:
-        case KC_G: case KC_H: case KC_I: case KC_J: case KC_K: case KC_L:
-        case KC_M: case KC_N: case KC_O: case KC_P: case KC_Q: case KC_R:
-        case KC_S: case KC_T: case KC_U: case KC_V: case KC_W: case KC_X:
-        case KC_Y: case KC_Z:
+        case KC_A ... KC_Z:
             return keycode;
 
-        // Digits. Needed for language Magic such as 1 + Magic -> ¡.
-        case KC_1: case KC_2: case KC_3: case KC_4: case KC_5:
-        case KC_6: case KC_7: case KC_8: case KC_9: case KC_0:
-             return keycode;
+        // Digits. Needed for 1 + Arcane -> inverted exclamation mark.
+        case KC_1 ... KC_0:
+            return keycode;
 
-        // Punctuation and shifted punctuation used for Code Magic.
+        // Punctuation and shifted punctuation used by the code rules.
         case KC_DOT:
         case KC_COMM:
         case KC_MINS:
@@ -639,90 +659,17 @@ static uint16_t hd_normalize_history_key(uint16_t keycode) {
     return KC_NO;
 }
 
-
-// -----------------------------------------------------------------------------
-// Private Repeat memory
-// -----------------------------------------------------------------------------
-// We use a private repeat implementation because REP_NAV is a custom dual-role
-// key. Calling tap_code16(QK_REP) from a custom key does not reliably invoke
-// QMK's built-in Repeat feature. This repeats the last remembered keycode
-// directly, which is simpler and more predictable for this keymap.
-static uint16_t hd_repeat_last = KC_NO;
-static uint8_t  hd_repeat_mods = 0;
-
-#define HD_REPEAT_PENDING_TERM 500
-static uint16_t hd_repeat_pending = KC_NO;
-static uint8_t  hd_repeat_pending_mods = 0;
-static uint16_t hd_repeat_pending_timer = 0;
-
-static void hd_repeat_set_pending(uint16_t keycode) {
-    if (keycode == KC_NO) {
-        return;
-    }
-    hd_repeat_pending = keycode;
-    hd_repeat_pending_mods = get_mods() | get_oneshot_mods();
-    hd_repeat_pending_timer = timer_read();
-}
-
-static void hd_repeat_remember(uint16_t keycode) {
-    if (keycode == KC_NO) {
-        return;
-    }
-
-    hd_repeat_last = keycode;
-    hd_repeat_mods = get_mods() | get_oneshot_mods();
-    hd_repeat_pending = keycode;
-    hd_repeat_pending_mods = hd_repeat_mods;
-    hd_repeat_pending_timer = timer_read();
-}
-
-static bool hd_do_repeat(void) {
-    uint16_t repeat_key  = hd_repeat_last;
-    uint8_t  repeat_mods = hd_repeat_mods;
-
-    // Use the most recent key press/tap candidate first. This fixes fast
-    // sequences where Repeat is pressed before QMK has finished resolving the
-    // previous tap-hold key, and it also makes ordinary fast sequences like
-    // a b Repeat remember b even if the key is still held.
-    if (hd_repeat_pending != KC_NO && timer_elapsed(hd_repeat_pending_timer) <= HD_REPEAT_PENDING_TERM) {
-        repeat_key  = hd_repeat_pending;
-        repeat_mods = hd_repeat_pending_mods;
-        hd_repeat_last = repeat_key;
-        hd_repeat_mods = repeat_mods;
-    }
-
-    if (repeat_key == KC_NO) {
-        return false;
-    }
-
-    uint8_t mods         = get_mods();
-    uint8_t oneshot_mods = get_oneshot_mods();
-
-    // Approximate QMK Repeat behavior: remembered mods are combined with mods
-    // currently held while pressing Repeat.
-    set_mods(mods | oneshot_mods | repeat_mods);
-    set_oneshot_mods(0);
-    send_keyboard_report();
-
-    tap_code16(repeat_key);
-
-    set_mods(mods);
-    set_oneshot_mods(oneshot_mods);
-    send_keyboard_report();
-    return true;
-}
-
 static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
-    uint16_t hist = hd_normalize_history_key(keycode);
-    if (hist != KC_NO) {
-        return hist;
+    uint16_t typed = hd_starter_keycode(keycode);
+    if (typed != KC_NO) {
+        return typed;
     }
 
     switch (keycode) {
         // Navigation/editing keys that should be repeatable.
         case KC_LEFT: case KC_RGHT: case KC_UP: case KC_DOWN:
         case KC_HOME: case KC_END: case KC_PGUP: case KC_PGDN:
-        case KC_BSPC: case KC_DEL: case KC_INS: case KC_TAB: case S_TAB:
+        case KC_BSPC: case KC_DEL: case KC_INS: case S_TAB:
         case WORD_L: case WORD_R: case SELW_L: case SELW_R:
         case C_BSPC: case C_DEL:
         case UNDO: case REDO: case CUT: case COPY: case PASTE: case SAVE: case FIND:
@@ -736,387 +683,304 @@ static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
     return KC_NO;
 }
 
-static bool hd_magic_send(uint16_t keycode) {
-    if (keycode == KC_NO) {
-        return false;
+// ---- The rules --------------------------------------------------------------
+//
+// One row per (context, key). `text` is typed lowercase unless Caps Word is on.
+// Two characters in it are not literal:
+//
+//   ^   put an acute accent on the vowel that follows   "i^on" -> i, o-acute, n
+//   \1  cursor left (HD_TEXT_LEFT)                      "{}\1" -> {} and step in
+//
+// An uppercase letter is always uppercase ("I").
+//
+// HD_APPEND keeps the starter and types after it. HD_REPLACE erases ONE
+// character first -- the starter itself, or for a continuation the last letter
+// the previous rule generated. HD_COMPOSE is a replacement by one Compose
+// character. The _THEN forms arm a continuation; everything else is terminal.
+//
+// gen-layers.py reads this table to draw the reference, so keep one rule per
+// line and keep the macro names.
+typedef struct {
+    uint16_t    from;   // starter keycode or HD_AFTER_* token
+    uint8_t     on;     // HD_ON_MAGIC / HD_ON_MORE / HD_ON_ARCANE
+    uint8_t     erase;  // characters to delete first: 0 appends, 1 replaces
+    const char *text;   // what to type; NULL when xc is set
+    uint16_t    xc;     // or one Compose character, as an XC_* keycode
+    uint16_t    then;   // continuation armed afterwards; KC_NO is terminal
+} hd_rule_t;
+
+#define HD_TEXT_LEFT "\1"
+
+#define HD_APPEND(from, key, text)             {from, HD_ON_##key, 0, text, KC_NO, KC_NO}
+#define HD_APPEND_THEN(from, key, text, then)  {from, HD_ON_##key, 0, text, KC_NO, then}
+#define HD_REPLACE(from, key, text)            {from, HD_ON_##key, 1, text, KC_NO, KC_NO}
+#define HD_REPLACE_THEN(from, key, text, then) {from, HD_ON_##key, 1, text, KC_NO, then}
+#define HD_COMPOSE(from, key, xc)              {from, HD_ON_##key, 1, NULL, xc, KC_NO}
+
+static const hd_rule_t hd_rules[] = {
+    // ---- Letters. The trailing comment is the complete text you end up with.
+    HD_APPEND      (KC_T,   MAGIC,  "h"),                   // th
+    HD_APPEND_THEN (KC_T,   MORE,   "s",    HD_AFTER_TS),   // ts
+    HD_APPEND      (KC_T,   ARCANE, "sch"),                 // tsch
+
+    HD_APPEND      (KC_C,   MAGIC,  "h"),                   // ch
+    HD_APPEND      (KC_C,   MORE,   "k"),                   // ck
+    HD_COMPOSE     (KC_C,   ARCANE, XC_CCED),               // c-cedilla
+
+    HD_APPEND      (KC_S,   MAGIC,  "h"),                   // sh
+    HD_APPEND      (KC_S,   MORE,   "ta"),                  // sta
+    HD_COMPOSE     (KC_S,   ARCANE, XC_ESZ),                // sharp s
+
+    HD_APPEND      (KC_W,   MAGIC,  "h"),                   // wh
+    HD_APPEND      (KC_W,   MORE,   "ith"),                 // with
+
+    HD_APPEND_THEN (KC_G,   MAGIC,  "h",    HD_AFTER_GH),   // gh
+    HD_REPLACE     (KC_G,   MORE,   "mal"),                 // mal
+
+    HD_REPLACE     (KC_J,   MORE,   "mil"),                 // mil
+
+    HD_REPLACE     (KC_V,   MAGIC,  "i^on"),                // i-o-acute-n
+    HD_REPLACE     (KC_V,   MORE,   "sch"),                 // sch
+
+    HD_APPEND_THEN (KC_P,   MAGIC,  "h",    HD_AFTER_PH),   // ph
+    HD_APPEND      (KC_P,   MORE,   "f"),                   // pf
+
+    HD_APPEND      (KC_M,   MAGIC,  "p"),                   // mp
+    HD_APPEND      (KC_M,   MORE,   "ent"),                 // ment
+    HD_APPEND      (KC_M,   ARCANE, "pl"),                  // mpl
+
+    HD_APPEND_THEN (KC_N,   MAGIC,  "g",    HD_AFTER_NG),   // ng
+    HD_APPEND_THEN (KC_N,   MORE,   "s",    HD_AFTER_NS),   // ns
+    HD_COMPOSE     (KC_N,   ARCANE, XC_ENYE),               // n-tilde
+
+    HD_APPEND_THEN (KC_L,   MAGIC,  "s",    HD_AFTER_LS),   // ls
+    HD_APPEND_THEN (KC_L,   MORE,   "f",    HD_AFTER_LF),   // lf
+    HD_REPLACE     (KC_L,   ARCANE, "ml"),                  // ml
+
+    HD_APPEND      (KC_H,   MAGIC,  "ave"),                 // have
+    HD_APPEND      (KC_H,   MORE,   "at"),                  // hat
+    HD_APPEND      (KC_H,   ARCANE, "aving"),               // having
+
+    HD_APPEND_THEN (KC_I,   MAGIC,  "s",    HD_AFTER_IS),   // is
+    HD_APPEND      (KC_I,   MORE,   "ch"),                  // ich
+
+    HD_REPLACE     (KC_A,   MAGIC,  "t"),                   // t   right-hand t
+    HD_REPLACE     (KC_Y,   MAGIC,  "s"),                   // s   right-hand s
+
+    HD_APPEND      (KC_E,   MAGIC,  "s"),                   // es
+    HD_APPEND      (KC_E,   MORE,   "x"),                   // ex
+
+    HD_APPEND      (KC_R,   MAGIC,  "s"),                   // rs
+    HD_APPEND      (KC_X,   MAGIC,  "p"),                   // xp
+
+    HD_APPEND      (KC_D,   MAGIC,  "v"),                   // dv
+    HD_REPLACE     (KC_D,   MORE,   "cs"),                  // cs
+    HD_APPEND_THEN (KC_D,   ARCANE, "er",   HD_AFTER_DER),  // der
+
+    HD_REPLACE_THEN(KC_K,   MAGIC,  "q",    HD_AFTER_Q),    // q
+    HD_REPLACE     (KC_K,   MORE,   "nc"),                  // nc
+
+    // ---- A real, tapped Space. The space itself is never touched.
+    HD_APPEND      (KC_SPC, MAGIC,  "the"),                 // the
+    HD_APPEND      (KC_SPC, MORE,   "of"),                  // of
+    HD_APPEND      (KC_SPC, ARCANE, "I"),                   // I
+
+    // ---- Continuations: one more press, straight after the rule that arms
+    // them. A replacement here erases the single letter that rule generated.
+    HD_APPEND      (HD_AFTER_Q,   MAGIC, "u"),              // qu
+    HD_APPEND      (HD_AFTER_Q,   MORE,  "ue"),             // que
+    HD_REPLACE     (HD_AFTER_NG,  MAGIC, "'t"),             // ng   -> n't
+    HD_REPLACE     (HD_AFTER_NS,  MORE,  "l"),              // ns   -> nl
+    HD_APPEND      (HD_AFTER_IS,  MAGIC, "h"),              // is   -> ish
+    HD_REPLACE     (HD_AFTER_LS,  MAGIC, "g"),              // ls   -> lg
+    HD_REPLACE     (HD_AFTER_LS,  MORE,  "m"),              // ls   -> lm
+    HD_REPLACE     (HD_AFTER_LF,  MORE,  "ves"),            // lf   -> lves
+    HD_REPLACE     (HD_AFTER_GH,  MAGIC, "l"),              // gh   -> gl
+    HD_REPLACE     (HD_AFTER_PH,  MORE,  "ment"),           // ph   -> pment
+    HD_REPLACE     (HD_AFTER_TS,  MORE,  "zt"),             // ts   -> tzt
+    HD_APPEND      (HD_AFTER_DER, MAGIC, "s"),              // der  -> ders
+
+    // ---- Code and punctuation.
+    HD_APPEND      (KC_DOT,     MAGIC, "/"),                // ./
+    HD_APPEND      (KC_MINS,    MAGIC, ">"),                // ->
+    HD_APPEND      (KC_SLSH,    MAGIC, "*"),                // /*
+    HD_APPEND      (S(KC_8),    MAGIC, "/"),                // */
+    HD_APPEND      (KC_COMM,    MAGIC, " "),                // comma-space
+    HD_APPEND      (S(KC_SCLN), MAGIC, " "),                // colon-space
+    HD_APPEND      (S(KC_1),    MAGIC, "="),                // !=
+    HD_APPEND      (S(KC_COMM), MAGIC, "="),                // <=
+    HD_APPEND      (S(KC_DOT),  MAGIC, "="),                // >=
+    HD_APPEND      (S(KC_GRV),  MAGIC, "/"),                // ~/
+    HD_APPEND      (S(KC_4),    MAGIC, "{}" HD_TEXT_LEFT),  // ${} cursor inside
+
+    HD_COMPOSE     (KC_1,       ARCANE, XC_IEXC),           // inverted !
+    HD_COMPOSE     (S(KC_SLSH), ARCANE, XC_IQUE),           // inverted ?
+    HD_COMPOSE     (S(KC_2),    ARCANE, XC_EURO),           // euro
+    HD_COMPOSE     (KC_SCLN,    ARCANE, XC_MDOT),           // middle dot
+    HD_COMPOSE     (KC_DOT,     ARCANE, XC_MDOT),           // middle dot
+};
+
+_Static_assert(ARRAY_SIZE(hd_rules) < UINT8_MAX, "hd_find_rule() indexes with a uint8_t");
+
+static const hd_rule_t *hd_find_rule(uint16_t from, uint8_t on) {
+    for (uint8_t i = 0; i < ARRAY_SIZE(hd_rules); i++) {
+        if (hd_rules[i].from == from && hd_rules[i].on == on) {
+            return &hd_rules[i];
+        }
     }
-    tap_code16_without_user_shift(keycode);
-    hd_magic_push(hd_normalize_history_key(keycode));
-    hd_repeat_remember(keycode);
-    return true;
+    return NULL;
 }
 
-// -----------------------------------------------------------------------------
-// Arcane: the dedicated accent key (left middle thumb)
-// -----------------------------------------------------------------------------
-// Accents used to ride on Magic, which forced a chain of proxy triggers
-// (x -> ç, y -> ñ, z -> ß) to dodge collisions with the letter rules, and it
-// put the whole accent load behind a right-index key. A separate key removes
-// every collision: the natural trigger works directly.
-//
-//   a/e/i/o/u + Arcane -> á é í ó ú, again -> à è ì ò ù, again -> ä ë ï ö ü
-//   n + Arcane -> ñ      c + Arcane -> ç      s + Arcane -> ß
-//   1 + Arcane -> ¡      ? + Arcane -> ¿      @ + Arcane -> €    ; + Arcane -> ·
-//
-// The cycle is timer-free: it advances only because the previous key was also
-// Arcane on the same trigger, so it can never stall or fire on its own.
+// ---- Emission ---------------------------------------------------------------
 
-static bool hd_magic_send_compose_replace_or_pending(const hd_compose_seq_t *seq, bool shifted, uint16_t history_key, bool used_pending) {
-    if (seq == NULL) {
-        return false;
+static uint16_t hd_char_keycode(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return KC_A + (c - 'a');
     }
-
-    // Arcane is replacement-style: n+Arcane becomes ñ, not nñ. In this
-    // QMK/tap-hold timing even a "pending" tap-hold letter is usually already
-    // emitted by the time Arcane runs, so always erase the plain trigger
-    // before composing.
-    hd_tap_bspc_unmodded();
-
-    hd_compose_send(seq, shifted);
-    hd_magic_push(history_key);
-    hd_repeat_remember(history_key);
-
-    // Arm the same repeat guard the vowel cycle uses, so a second Arcane on
-    // this trigger is a no-op rather than a re-emit. hd_magic_push() clears
-    // these, so it has to happen after it. See hd_do_arcane().
-    hd_lang_cycle_key    = history_key;
-    hd_lang_cycle_active = true;
-
-    if (used_pending) {
-        hd_magic_consume_pending();
+    if (c >= 'A' && c <= 'Z') {
+        return S(KC_A + (c - 'A'));
     }
-
-    return true;
+    switch (c) {
+        case ' ':  return KC_SPC;
+        case '\'': return KC_QUOT;
+        case '/':  return KC_SLSH;
+        case '=':  return KC_EQL;
+        case '*':  return S(KC_8);
+        case '>':  return S(KC_DOT);
+        case '{':  return S(KC_LBRC);
+        case '}':  return S(KC_RBRC);
+    }
+    return KC_NO;
 }
 
-// Word briefs: Space + Magic emits a whole word.
+// Type a rule's text with NOTHING held, then put the mods back. Stripping every
+// modifier -- not only Shift -- is what lets a Shift held through the request
+// capitalise the first letter and nothing after it, and it is what keeps Caps
+// Word's weak Shift from rewriting the apostrophe of "n't".
 //
-// This is the one rule whose trigger is a CONTEXT (word-initial) rather than a
-// prefix of what it emits, so it lives apart from the letter tables. Only "the"
-// earns it, and it is a genuine free lunch: EN dMot -0.35 AND dLeft -0.71pp,
-// negative on both axes, which almost nothing else on the board manages. It is
-// also the most common word in English, so there is nothing to memorise.
-//
-// It does NOT make space a decision point -- space alone is untouched; the word
-// only appears if Magic follows. Idle in Spanish and Catalan, which costs
-// nothing.
-//
-// hd_magic_cycle_key is armed afterwards so a second Magic is inert. Without
-// that, history would sit on the 'e' of "the" and the next Magic would fire
-// e -> "es", giving "thees". Arming it is also how a step 2 would be added
-// later: test cycle_key == KC_SPC the way the n't rule tests KC_N.
-static bool hd_magic_word_brief(uint16_t trigger, bool used_pending) {
-    if (trigger != KC_SPC) {
-        return false;
+// upper_first capitalises the first letter; Caps Word capitalises all of them.
+static void hd_type(const char *text, bool upper_first) {
+    const bool caps = is_caps_word_on();
+
+    uint8_t mods         = get_mods();
+    uint8_t oneshot_mods = get_oneshot_mods();
+    uint8_t weak_mods    = get_weak_mods();
+    clear_mods();
+    clear_oneshot_mods();
+    clear_weak_mods();
+    send_keyboard_report();
+
+    for (const char *p = text; *p != '\0'; p++) {
+        const bool upper = caps || upper_first;
+        upper_first      = false;
+
+        if (*p == HD_TEXT_LEFT[0]) {
+            tap_code(KC_LEFT);
+            continue;
+        }
+        if (*p == '^') {
+            p++;
+            const hd_compose_seq_t *seq = hd_accented_vowel_seq(hd_char_keycode(*p), 0);
+            hd_compose_send(seq, upper);
+            hd_repeat_remember_seq(seq, upper);
+            continue;
+        }
+
+        uint16_t kc = hd_char_keycode(*p);
+        if (upper && kc >= KC_A && kc <= KC_Z) {
+            kc = S(kc);
+        }
+        tap_code16(kc);
+        hd_repeat_remember_emitted(kc);
     }
 
-    // Pass the cased form rather than shifting the emission: a weak Shift
-    // applied across a string would also rewrite any punctuation in it.
-    hd_send_string_unshifted(is_caps_word_on() ? "THE" : "the");
-    hd_magic_push(KC_E);
-    hd_repeat_remember(KC_E);
-    hd_magic_cycle_key = KC_SPC;
-
-    if (used_pending) {
-        hd_magic_consume_pending();
-    }
-    return true;
-}
-
-// Append-style, like hd_magic_send, but for a two-letter cluster. The LAST
-// letter becomes the history key, matching what hd_magic_send does with its
-// single keycode.
-static bool hd_magic_send2(uint16_t first, uint16_t second) {
-    tap_code16_without_user_shift(first);
-    tap_code16_without_user_shift(second);
-    hd_magic_push(hd_normalize_history_key(second));
-    hd_repeat_remember(second);
-    return true;
-}
-
-static bool hd_magic_replace_with_key(uint16_t keycode, uint16_t history_key, bool used_pending) {
-    hd_tap_bspc_unmodded();
-    tap_code16_without_user_shift(keycode);
-    hd_magic_push(history_key);
-    hd_repeat_remember(keycode);
-
-    if (used_pending) {
-        hd_magic_consume_pending();
-    }
-
-    return true;
+    // Do not restore one-shot Shift; this output has consumed it.
+    set_mods(mods);
+    set_oneshot_mods(oneshot_mods & ~MOD_MASK_SHIFT);
+    set_weak_mods(weak_mods);
+    send_keyboard_report();
 }
 
 static inline bool hd_is_arcane_vowel(uint16_t kc) {
     return kc == KC_A || kc == KC_E || kc == KC_I || kc == KC_O || kc == KC_U;
 }
 
-static bool hd_arcane_vowel(uint16_t base, bool used_pending) {
-    if (!hd_is_arcane_vowel(base)) {
-        return false;
-    }
-
-    if (hd_lang_cycle_active && hd_lang_cycle_key == base) {
-        // Repeated Arcane cycles the accent and replaces the previous one.
-        hd_tap_bspc_unmodded();
-        hd_lang_cycle_step = (hd_lang_cycle_step + 1) % 3;
-        // Do NOT re-derive the case here. hd_magic_push() below has already
-        // overwritten hd_magic_last_mods with whatever was held when the
-        // previous accent went out, and the Shift that capitalised the
-        // trigger was released long before this second press -- so A would
-        // give A-acute, then a-grave, then a-diaeresis. The case belongs to
-        // the cycle, not to the individual press. A Shift deliberately held
-        // during a cycling press can still force upper.
-        hd_lang_cycle_shifted |= hd_shifted();
+// a/e/i/o/u + Arcane -> acute, again -> grave, again -> diaeresis, and round.
+// Replacement-style and timer-free: it advances only because the press before
+// it was also Arcane on the same vowel.
+static void hd_arcane_vowel(uint16_t from, bool shifted) {
+    if (from == HD_AFTER_ACCENT) {
+        hd_accent_step = (hd_accent_step + 1) % 3;
     } else {
-        hd_lang_cycle_key = base;
-        hd_lang_cycle_step = 0;
-        // Latch the case while the trigger's own mods are still on record.
-        // This must happen before hd_magic_push() clobbers them below.
-        hd_lang_cycle_shifted = hd_magic_trigger_shifted(used_pending);
-        // First Arcane replaces the already-emitted plain vowel. This also
-        // applies to pending HRM/layer-tap vowels because QMK has usually
-        // emitted the tap before Arcane runs.
+        hd_accent_base  = from;
+        hd_accent_step  = 0;
+        hd_accent_upper = shifted || is_caps_word_on();
+    }
+
+    const hd_compose_seq_t *seq = hd_accented_vowel_seq(hd_accent_base, hd_accent_step);
+    hd_tap_bspc_unmodded();
+    hd_compose_send(seq, hd_accent_upper);
+    hd_repeat_remember_seq(seq, hd_accent_upper);
+
+    hd_ctx = HD_AFTER_ACCENT;
+}
+
+static void hd_adaptive(uint8_t on) {
+    const uint16_t from    = hd_ctx;
+    const bool     shifted = hd_ctx_shifted;
+
+    // Spent, whatever happens next: a press with no rule still closes the
+    // context (invariant 3), and a rule's output is terminal unless it says
+    // otherwise (invariant 2).
+    hd_ctx_clear();
+
+    if (from == KC_NO) {
+        return;
+    }
+
+    if (on == HD_ON_ARCANE && (from == HD_AFTER_ACCENT || hd_is_arcane_vowel(from))) {
+        hd_arcane_vowel(from, shifted);
+        return;
+    }
+
+    const hd_rule_t *rule = hd_find_rule(from, on);
+    if (rule == NULL) {
+        return;
+    }
+
+    for (uint8_t i = 0; i < rule->erase; i++) {
         hd_tap_bspc_unmodded();
     }
 
-    hd_compose_send(hd_accented_vowel_seq(base, hd_lang_cycle_step),
-                    hd_lang_cycle_shifted);
-
-    hd_magic_push(base);
-    hd_lang_cycle_key = base;
-    hd_lang_cycle_active = true;
-    hd_repeat_remember(base);
-
-    if (used_pending) {
-        hd_magic_consume_pending();
+    if (rule->text == NULL) {
+        const hd_compose_seq_t *seq   = HD_SEQ(rule->xc);
+        const bool              upper = shifted || is_caps_word_on();
+        hd_compose_send(seq, upper);
+        hd_repeat_remember_seq(seq, upper);
+    } else {
+        // A replacement takes the case of the starter it replaced. An append
+        // leaves the starter where it is, already in its own case, and a
+        // continuation replaces a generated letter, which was lowercase -- so
+        // in both of those only Caps Word can capitalise.
+        const bool replaces_starter = rule->erase > 0 && from < HD_AFTER_Q;
+        hd_type(rule->text, replaces_starter && shifted);
     }
 
-    return true;
+    hd_ctx         = rule->then;
+    hd_ctx_shifted = shifted;
 }
 
-static bool hd_do_arcane(void) {
-    bool used_pending = false;
-    uint16_t trigger = hd_magic_get_trigger(&used_pending);
-    if (trigger == KC_NO) {
-        return false;
-    }
-
-    // A second Arcane on a non-vowel has nothing to cycle to. Without this it
-    // would backspace the character it just produced and re-emit it -- and
-    // re-derive the case from mods that are no longer held, so a deliberate
-    // N-tilde would silently downgrade to n-tilde on the next press. Consume
-    // the press and leave the character alone.
-    if (hd_lang_cycle_active && hd_lang_cycle_key == trigger && !hd_is_arcane_vowel(trigger)) {
-        return true;
-    }
-
-    bool shifted = hd_magic_trigger_shifted(used_pending);
-
-    switch (trigger) {
-        case KC_A:
-        case KC_E:
-        case KC_I:
-        case KC_O:
-        case KC_U:
-            return hd_arcane_vowel(trigger, used_pending);
-
-        case KC_N:
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_ENYE), shifted, KC_N, used_pending);    // ñ/Ñ
-        case KC_C:
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_CCED), shifted, KC_C, used_pending);    // ç/Ç
-        case KC_S:
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_ESZ),  shifted, KC_S, used_pending);    // ß/ẞ
-
-        case KC_1:
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_IEXC), false, KC_1, used_pending);      // ¡
-        case S(KC_SLSH):
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_IQUE), false, KC_SLSH, used_pending);   // ¿
-        case S(KC_2):
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_EURO), false, S(KC_2), used_pending);   // €
-        case KC_SCLN:
-        case KC_DOT:
-            return hd_magic_send_compose_replace_or_pending(HD_SEQ(XC_MDOT), false, KC_DOT, used_pending);    // ·
-    }
-
-    return false;
+static bool hd_is_adaptive_key(uint16_t keycode) {
+    return keycode == HD_MAGIC || keycode == HD_MORE || keycode == HD_ARCANE;
 }
 
-// Letter completions, chosen by measured value on an EN/ES/CA corpus rather
-// than by feel. Every rule below either removes motion cost or removes a
-// left-hand keystroke; the ones that did neither were cut.
-//
-//   n + Magic -> g   ng   the single largest left-hand relief available
-//   m + Magic -> p   mp   best rule in all three languages
-//   t + Magic -> s   ts
-//   c + Magic -> k   ck
-//   l + Magic -> s   ls   Catalan leans hard on this one
-//   r + Magic -> s   rs   pinky relief; costs a little motion
-//   x + Magic -> p   xp
-//   d + Magic -> v   dv
-//   w/g/p + Magic -> h    the three h-digraphs that are close to free
-//   q + Magic -> u   qu
-//
-// t/c/s + Magic -> h were dropped. h lives on the RIGHT pinky home key, so
-// those rules never unloaded the left hand at all, and the Magic -> next
-// transition they force (Magic and a share the right index; Magic to e is a
-// stretch) cost more motion than every other rule here earns combined.
-static uint16_t hd_magic_completion(uint16_t trigger) {
-    switch (trigger) {
-        case KC_N: return KC_G;
-        case KC_M: return KC_P;
-        case KC_T: return KC_S;
-        case KC_C: return KC_K;
-        case KC_L: return KC_S;
-        case KC_R: return KC_S;
-        case KC_X: return KC_P;
-        case KC_D: return KC_V;
-        case KC_W: return KC_H;
-        case KC_G: return KC_H;
-        case KC_P: return KC_H;
-        case KC_Q: return KC_U;
-
-        // i + Magic -> "is". Best remaining buy on the board: ratio 1.27,
-        // which is the same price paid six times over for the vertical combos,
-        // and 100% of the relief lands on the LEFT PINKY (s is pinky home),
-        // cutting it from 7.19 to 6.78 presses per 100 characters. Stable in
-        // all three languages -- EN 1.40 / ES 1.10 / CA 1.15.
-        // Chosen over i -> n, which has twice the raw relief (-0.82 vs -0.40)
-        // but spends it on the left MIDDLE finger. Pinky relief is the currency
-        // this keymap has been buying all along.
-        case KC_I: return KC_S;
-
-        // e + Magic -> "es". The largest single relief available anywhere:
-        // -1.81 left-hand presses per 100 characters, ALL of it left pinky --
-        // roughly a quarter of the entire left-pinky load, 4.4x more than any
-        // other rule on the board.
-        //
-        // Its ratio is 3.87, far past the 1.3 the rest of the table is held to,
-        // and that is not hidden here because it is real. But ~90% of that cost
-        // is one constant: c(e, MAGIC) = LSB-mild, the right middle-to-index-
-        // inner lateral reach, which model3.py's own header calls "the knob".
-        // Across the range that file tests, this rule scores anywhere from 1.2
-        // (best on the board) to 6.5 (worst). The model cannot settle it; only
-        // the hand can. Adopted deliberately, with the pinky load as the reason.
-        case KC_E: return KC_S;
-    }
-    return KC_NO;
-}
-
-// Two-letter completions. These emit a cluster rather than a single letter, so
-// they need their own table -- hd_magic_completion() is single-keycode by
-// contract, and its result is also what gets pushed as the next history key.
-//
-// Only "sta" earns a slot. Measured end-to-end it is an outright free lunch:
-// dMot -0.31 AND dLeft -0.31 (ratio -0.98), stable across EN -0.89 / ES -1.00 /
-// CA -0.99, and P(t|s) ranks 2nd-3rd of every continuation of s. Emitting the
-// 'a' inside the cluster is also what dodges the Magic-then-a same-finger
-// collision that ruins the single-letter s -> t rule (both are right index).
-//
-// Honest caveat: the keystroke it removes is left INDEX home, the strongest and
-// cheapest key on that hand. This is volume relief, not strain relief.
-static bool hd_magic_completion2(uint16_t trigger, uint16_t *first, uint16_t *second) {
-    switch (trigger) {
-        case KC_S: *first = KC_T; *second = KC_A; return true;   // s + Magic -> "sta"
-    }
-    return false;
-}
-
-// Second-step completions. Pressing Magic twice on the same trigger replaces
-// the first completion with a second one. Like the Arcane accent cycle this is
-// timer-free: the only way to reach step 2 is another Magic press, so it can
-// never stall waiting for a tap and can never fire on its own.
-//
-// Only n uses it so far: n + Magic -> "ng", n + Magic + Magic -> "n't". It is
-// worth a step here because the alternative spelling of n't needs the right
-// pinky TOP row plus a left-index t, while step 2 is one more press of a key
-// the finger is already on. It is NOT worth doing for ordinary letters, where
-// pressing the letter directly always beats a Magic press plus a backspace.
-
-static bool hd_do_base_magic(void) {
-    bool used_pending = false;
-    uint16_t trigger = hd_magic_get_trigger(&used_pending);
-    if (trigger == KC_NO) {
-        return false;
-    }
-
-    if (hd_magic_cycle_key == KC_N && trigger == KC_G) {
-        hd_tap_bspc_unmodded();                        // erase the g of "ng"
-        hd_send_string_unshifted("'t");           // n + Magic + Magic -> n't
-        hd_magic_push(KC_T);
-        hd_repeat_remember(KC_T);
-        return true;
-    }
-
-    // Past this point a completion has NOT been armed for step 2, so a second
-    // Magic would re-enter with the completion itself as the trigger --
-    // hd_magic_send() pushes what it emitted as the new history key. Several
-    // completions are themselves triggers, which produced silent nonsense:
-    // m + Magic + Magic -> "mph" (m->p, then p->h), x + Magic + Magic -> "xph",
-    // and worst, c + Magic + Magic -> "cq", because the emitted k hit the
-    // replacement-style k->q rule and ATE a character that was already correct.
-    // n't is checked above precisely because it is the one real step-2 rule.
-    // hd_magic_cycle_key is cleared by hd_magic_push() on any ordinary
-    // keystroke, so this only ever fires on a genuine back-to-back Magic.
-    if (hd_magic_cycle_key != KC_NO) {
-        return false;
-    }
-
-    if (hd_magic_word_brief(trigger, used_pending)) {
-        return true;
-    }
-
-    // k + Magic -> q keeps q off the symbol layer. It is replacement-style,
-    // so it has to run before the append-style completions.
-    if (trigger == KC_K) {
-        return hd_magic_replace_with_key(hd_magic_trigger_shifted(used_pending) ? S(KC_Q) : KC_Q, KC_Q, used_pending);
-    }
-
-    // Two-letter completions run before the single-letter table; nothing is
-    // armed for step 2 afterwards, so a following Magic is inert.
-    uint16_t c2_first, c2_second;
-    if (hd_magic_completion2(trigger, &c2_first, &c2_second)) {
-        hd_magic_send2(c2_first, c2_second);
-        if (used_pending) {
-            hd_magic_consume_pending();
-        }
-        return true;
-    }
-
-    // Letter completions are append-style, so the pending and settled paths are
-    // identical: send only the completion. Sending the whole digraph would turn
-    // a fast t + Magic into "tts".
-    uint16_t completion = hd_magic_completion(trigger);
-    if (completion != KC_NO) {
-        hd_magic_send(completion);            // this clears hd_magic_cycle_key
-        hd_magic_cycle_key = trigger;         // ...so arm step 2 afterwards
-        if (used_pending) {
-            hd_magic_consume_pending();
-        }
-        return true;
-    }
-
-    // Code / punctuation Magic.
-    switch (trigger) {
-        case KC_DOT:      return hd_magic_send(KC_SLSH);     // ./
-        case KC_MINS:     return hd_magic_send(S(KC_DOT));   // ->
-        case KC_SLSH:     return hd_magic_send(S(KC_8));     // /*
-        case S(KC_8):     return hd_magic_send(KC_SLSH);     // */
-        case KC_COMM:     return hd_magic_send(KC_SPC);      // comma-space
-        case S(KC_SCLN):  return hd_magic_send(KC_SPC);      // colon-space
-        case S(KC_1):     return hd_magic_send(KC_EQL);      // !=
-        case S(KC_COMM):  return hd_magic_send(KC_EQL);      // <=
-        case S(KC_DOT):   return hd_magic_send(KC_EQL);      // >=
-        case S(KC_GRV):   return hd_magic_send(KC_SLSH);     // ~/
-        case S(KC_4):
-            tap_code16_without_user_shift(S(KC_LBRC));       // ${}
-            tap_code16_without_user_shift(S(KC_RBRC));
-            tap_code(KC_LEFT);
-            hd_magic_push(S(KC_RBRC));
-            hd_repeat_remember(S(KC_RBRC));
+static bool hd_is_tap_hold(uint16_t keycode) {
+    switch (keycode) {
+        case HRM_S: case HRM_C: case HRM_N: case HRM_T:
+        case HRM_A: case HRM_E: case HRM_I: case HRM_H:
+        case R_NUM: case O_NUM: case SPC_SYM:
             return true;
     }
-
     return false;
 }
 
@@ -1146,6 +1010,7 @@ bool remember_last_key_user(uint16_t keycode, keyrecord_t *record, uint8_t *reme
     switch (keycode) {
         case REP_NAV:
         case HD_MAGIC:
+        case HD_MORE:
         case HD_ARCANE:
         case QK_BOOT:
             return false;
@@ -1167,6 +1032,15 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     // needs to exclude OSL itself.
     if (record->event.pressed && keycode >= SAFE_RANGE && keycode < XC_LAST) {
         clear_oneshot_layer_state(ONESHOT_OTHER_KEY_PRESSED);
+    }
+
+    // Invariant 3 of the adaptive keys: any other press closes the context,
+    // before anything below gets a chance to arm a new one. Doing it here, in
+    // one place, is what makes a stale trigger impossible -- Backspace, an
+    // arrow, a layer hold or a modifier never reaches the tracking at the
+    // bottom of this function, and used to leave the old trigger live.
+    if (record->event.pressed && !hd_is_adaptive_key(keycode)) {
+        hd_ctx_clear();
     }
 
     switch (keycode) {
@@ -1198,13 +1072,19 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
         case HD_MAGIC:
             if (record->event.pressed) {
-                hd_do_base_magic();
+                hd_adaptive(HD_ON_MAGIC);
+            }
+            return false;
+
+        case HD_MORE:
+            if (record->event.pressed) {
+                hd_adaptive(HD_ON_MORE);
             }
             return false;
 
         case HD_ARCANE:
             if (record->event.pressed) {
-                hd_do_arcane();
+                hd_adaptive(HD_ON_ARCANE);
             }
             return false;
 
@@ -1236,13 +1116,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             }
             return false;
 
-        case KC_ESC:
-        case KC_ENT:
-            if (record->event.pressed) {
-                hd_magic_clear_history();
-            }
-            break;
-
         case P_DOT_SLSH:
             if (record->event.pressed) {
                 // Punctuation ends Caps Word. QMK's default
@@ -1253,7 +1126,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 caps_word_off();
                 uint16_t out = hd_shifted() ? KC_SLSH : KC_DOT;
                 tap_code16_without_user_shift(out);
-                hd_magic_push(hd_shifted() ? KC_SLSH : KC_DOT);
+                hd_arm(out);
                 hd_repeat_remember(out);
             }
             return false;
@@ -1268,7 +1141,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 caps_word_off();
                 uint16_t out = hd_shifted() ? S(KC_SLSH) : KC_COMM;
                 tap_code16_without_user_shift(out);
-                hd_magic_push(hd_shifted() ? S(KC_SLSH) : KC_COMM);
+                hd_arm(out);
                 hd_repeat_remember(out);
             }
             return false;
@@ -1283,73 +1156,41 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 caps_word_off();
                 uint16_t out = hd_shifted() ? S(KC_QUOT) : KC_QUOT;
                 tap_code16_without_user_shift(out);
-                hd_magic_push(hd_shifted() ? S(KC_QUOT) : KC_QUOT);
+                hd_arm(out);
                 hd_repeat_remember(out);
             }
             return false;
     }
 
-    // Track normal taps for Magic / Arcane and private Repeat
+    // Arm the adaptive keys and remember the key for Repeat.
+    //
+    // Presses only. A tap-hold release must fall through untouched: returning
+    // false from one skips process_record_handler, which is where QMK retires
+    // the tap, and the letter then stays latched in the HID report.
     if (record->event.pressed) {
-        uint16_t hist = hd_normalize_history_key(keycode);
-
-        uint16_t rep  = hd_repeat_normalize_key(keycode);
-
-        switch (keycode) {
-            case HRM_S: case HRM_C: case HRM_N: case HRM_T:
-            case HRM_A: case HRM_E: case HRM_I: case HRM_H:
-            case R_NUM: case O_NUM: case SPC_SYM:
-                // Only a TAP may arm a trigger. QMK delivers the press record
-                // once the tap-hold has resolved, with tap.count == 0 for a
-                // hold (quantum/action_tapping.c) -- and without this test a
-                // key merely HELD as a modifier or layer armed its tap letter.
-                // Holding SPC_SYM to type "->" then pressing Magic injected the
-                // word "the"; holding HRM_A as Shift then pressing Arcane
-                // backspaced the letter just typed and replaced it with a
-                // lowercase accent. A hold must also actively clear any pending
-                // it displaced, or the stale one survives its full 220 ms.
-                if (hist != KC_NO && record->tap.count > 0) {
-                    hd_magic_set_pending(hist);
-                    hd_repeat_set_pending(hist);
-                } else {
-                    hd_magic_forget_pending();
-                }
-                break; // tap-hold keys are handled on release if tapped.
-            default:
-                if (hist != KC_NO) {
-                    // A settled plain key supersedes any pending tap-hold
-                    // trigger. hd_magic_get_trigger() prefers pending
-                    // unconditionally, so without this the letter you actually
-                    // typed last stayed invisible to Magic for 220 ms: "e x
-                    // Magic" gave "exs" instead of "exp", because the stale e
-                    // won. Reproduces around 75-80 wpm.
-                    hd_magic_forget_pending();
-                    hd_magic_push(hist);
-                }
-                if (rep != KC_NO) {
-                    hd_repeat_set_pending(rep);
-                    hd_repeat_remember(rep);
-                }
-                break;
+        // QMK delivers a tap-hold press once it is resolved, with
+        // tap.count == 0 for a hold (quantum/action_tapping.c). A hold types
+        // nothing, so it arms nothing: holding Space for _SYM and then
+        // pressing Magic used to inject the word "the".
+        if (hd_is_tap_hold(keycode) && record->tap.count == 0) {
+            return true;
         }
-    } else {
-        if (record->tap.count > 0) {
-            uint16_t hist = hd_normalize_history_key(keycode);
-            // Skip the bookkeeping when a completion already consumed this key,
-            // but do NOT swallow the event. Returning false here skipped
-            // process_record_handler, which is where QMK retires the tap
-            // (quantum/action.c) -- so the tapped letter was registered and
-            // never unregistered, staying latched in the HID report. The next
-            // press of that letter then produced no transition and was silently
-            // eaten, and one of six boot-protocol rollover slots was gone.
-            // The character itself was already emitted on the press, so there
-            // was never anything here worth suppressing except the duplicate
-            // push and remember.
-            if (hist != KC_NO && !hd_should_suppress_consumed_pending(keycode)) {
-                hd_magic_push(hist);
-                hd_repeat_remember(hist);
+
+        if (IS_COMBOEVENT(record->event)) {
+            // A chord's output is a letter nobody pressed, so it is not a
+            // starter: E+O gives v, and Magic must not turn that v into
+            // "ion". The one exception is the q of T+K, which takes the same
+            // u / ue suffixes as the q of k + Magic.
+            if (keycode == KC_Q) {
+                hd_arm(HD_AFTER_Q);
             }
+        } else if (keycode != KC_Q) {
+            // The plain q on _SYM is the slow path and arms nothing; only the
+            // two text routes above do.
+            hd_arm(hd_starter_keycode(keycode));
         }
+
+        hd_repeat_remember(hd_repeat_normalize_key(keycode));
     }
 
     return true;
@@ -1368,24 +1209,27 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      *
      *   X W M G J   ||   Enter   Esc    ./     ,?    '"
      *   S C N T K   ||   Magic    A      E      I     H
-     *   F P L D V   ||     R      U    O/Num    Y     B
+     *   F P L D V   ||   More     U    O/Num    Y     B
      *
      *   extra cols   Lang / Sys        ||   Tab / Sys
      *   thumbs       CapsWord Arcane R/Num  ||  Repeat/Nav Space/Sym Bspc
      *
+     * The only r is the left inner thumb. More took the key that used to hold
+     * a second one: it shared the right index with a, and ar/ra are common.
+     *
      * Chords:
-     * - JG -> Z,  TK -> Q  (q + Magic -> qu)
+     * - JG -> Z,  TK -> Q  (then Magic -> qu, More -> que)
      * - right-hand same-finger vertical combos -> alternate homes for the
      *   costly left-hand letters:
-     *       Esc+A -> X     A+U -> F
-     *       ./+E  -> K     E+O -> V
+     *       Esc+A -> K     A+U -> F
+     *       ./+E  -> X     E+O -> V
      *       ,?+I  -> J     I+Y -> S
      */
     [_BASE] = LAYOUT_split_3x5_3_ex2(
 
         KC_X,    KC_W,    KC_M,    KC_G,    KC_J,    LANG,       KC_TAB,  KC_ENT,    KC_ESC,   P_DOT_SLSH,  P_COMM_QUES, P_QUOT_DQUO,
         HRM_S,   HRM_C,   HRM_N,   HRM_T,   KC_K,    SYS,        SYS,     HD_MAGIC,  HRM_A,    HRM_E,       HRM_I,       HRM_H,
-        KC_F,    KC_P,    KC_L,    KC_D,    KC_V,                         KC_R,      KC_U,     O_NUM,       KC_Y,        KC_B,
+        KC_F,    KC_P,    KC_L,    KC_D,    KC_V,                         HD_MORE,   KC_U,     O_NUM,       KC_Y,        KC_B,
                                    CW_TOGG, HD_ARCANE, R_NUM,    REP_NAV, SPC_SYM, KC_BSPC
     ),
 

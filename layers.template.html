@@ -240,6 +240,8 @@
   }
   td.out { color: var(--verdi); font-weight: 600; }
   td.note { font-family: var(--serif); font-size: .875rem; color: var(--ink-2); font-weight: 400; }
+  td.none { color: var(--ink-3); }
+  .was { font-family: var(--serif); font-size: .75rem; color: var(--ink-3); font-weight: 400; white-space: nowrap; }
   .num { text-align: right; padding-right: 18px; }
 
   footer {
@@ -254,15 +256,16 @@
   <header class="mast">
     <div class="eyebrow">Corne rev4.1 mini · LAYOUT_split_3x5_3_ex2 · 40 keys</div>
     <h1>Vibranium-f — layer reference</h1>
-    <p class="dek">Hands Down Vibranium-f on a 40-key split, tuned against measured EN/ES/CA
-      corpus load. Every diagram is transcribed from <code>keymap.c</code> in physical order —
+    <p class="dek">Hands Down Vibranium-f on a 40-key split, with three adaptive keys that
+      finish what the left hand would otherwise have to reach for. Every diagram is transcribed
+      from <code>keymap.c</code> in physical order —
       so the left half reads <b>outward column first</b> (pinky on the far left) and the right
       half reads <b>inward column first</b> (pinky on the far right), exactly as the two halves
       sit on the desk. Column stagger is drawn to scale.</p>
     <div class="specs">
-      <span><b>8</b> layers</span>
-      <span><b>8</b> chords</span>
-      <span><b>14</b> Magic rules</span>
+      <span><b>{{N_LAYERS}}</b> layers</span>
+      <span><b>{{N_CHORDS}}</b> chords</span>
+      <span><b>{{N_RULES}}</b> adaptive rules</span>
       <span><b>4+4</b> home-row mods</span>
     </div>
   </header>
@@ -273,7 +276,7 @@
     <span><i class="swatch"></i> plain key</span>
     <span><i class="swatch mod"></i> home-row mod — tap letter, hold modifier</span>
     <span><i class="swatch layer"></i> layer tap-hold</span>
-    <span><i class="swatch adapt"></i> adaptive — Magic, Arcane, Repeat</span>
+    <span><i class="swatch adapt"></i> adaptive — Magic, More, Arcane, Repeat</span>
     <span><i class="swatch trans"></i> falls through to base</span>
     <span><i class="pillsample">s</i> chord — press both keys together</span>
   </div>
@@ -281,20 +284,46 @@
   <div id="out"></div>
 
   <section>
-    <h3>Magic — letter completions</h3>
-    <p class="lede">Magic sits on the right index-inner home key. It appends a completion to
-      whatever you typed last. Every rule was picked by measured value on the corpus, not by feel.</p>
+    <h3>Magic, More, Arcane — what each one leaves on screen</h3>
+    <p class="lede">Tap a key, then one of the three. Each cell is the complete text you end up
+      with. Most rules keep the letter and add to it; the ones marked <span class="was">for x</span>
+      replace it. They act only on a key you physically tapped the instant before: anything else
+      in between — a letter, Space, Repeat, Backspace, an arrow, a layer, Ctrl, Alt or Gui —
+      closes the offer, and so does a press that has no rule. Shift on the starter capitalises
+      the first letter; Caps Word capitalises all of it.</p>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Type</th><th>You get</th><th class="num">EN freq</th><th>Why it earns its place</th></tr></thead>
-        <tbody id="magic"></tbody>
+        <thead><tr><th>After</th><th>Magic</th><th>More</th><th>Arcane</th></tr></thead>
+        <tbody id="adapt"></tbody>
       </table>
     </div>
 
-    <h3>Arcane — accents, on the left middle thumb</h3>
-    <p class="lede">A dedicated key means no collisions with the letter rules, so the natural
-      trigger works directly. Vowels cycle on repeated presses — timer-free, so it never stalls
-      waiting for a second tap. Shift gives the capital of any of them.</p>
+    <h3>One more press</h3>
+    <p class="lede">What a rule types is finished: its letters never start another rule. These are
+      the only exceptions — a second press, straight after the first, that extends or rewrites
+      that exact output. The first result appears at once and stays if nothing follows. The
+      <code>q</code> of the <code>T+K</code> chord takes the same two endings as the
+      <code>q</code> of <code>k</code> + Magic.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Type</th><th>You get</th><th>Then</th><th>You get</th></tr></thead>
+        <tbody id="cont"></tbody>
+      </table>
+    </div>
+
+    <h3>Code and punctuation</h3>
+    <p class="lede">The same keys after a symbol. Symbols count from any layer.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Type</th><th>You get</th></tr></thead>
+        <tbody id="code"></tbody>
+      </table>
+    </div>
+
+    <h3>Arcane — the accent cycle</h3>
+    <p class="lede">On a vowel, Arcane replaces it with its accented form, and each further press
+      moves to the next mark — timer-free, so it never stalls waiting for a second tap. The case
+      is fixed by the vowel you started from.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Type</th><th>Once</th><th>Twice</th><th>Three times</th></tr></thead>
@@ -483,10 +512,31 @@ LAYERS.forEach(L => {
 });
 
 /* tables ------------------------------------------------------------ */
-/*{{MAGIC}}*/
-document.getElementById("magic").innerHTML = MAGIC.map(r =>
-  '<tr><td>' + r[0] + ' + Magic</td><td class="out">' + r[1] +
-  '</td><td class="num">' + r[2] + '</td><td class="note">' + r[3] + '</td></tr>').join("");
+/*{{ADAPT}}*/
+// The rule tables hold < > and & as plain text.
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+// A cell is "text", "text|r" (replaces the starter), "text|c" (accent cycle) or "".
+function adaptCell(starter, cell) {
+  if (!cell) return '<td class="none">—</td>';
+  const parts = cell.split("|"), text = parts[0], how = parts[1];
+  const shown = how === "c" ? text.split(" ").join(" → ") : text;
+  const was = how === "r" ? ' <span class="was">for ' + esc(starter) + '</span>' : '';
+  return '<td class="out">' + esc(shown) + was + '</td>';
+}
+document.getElementById("adapt").innerHTML = ADAPT.map(r =>
+  '<tr><td>' + esc(r[0]) + '</td>' + adaptCell(r[0], r[1]) + adaptCell(r[0], r[2]) +
+  adaptCell(r[0], r[3]) + '</tr>').join("");
+
+/*{{CONT}}*/
+document.getElementById("cont").innerHTML = CONT.map(r =>
+  '<tr><td>' + esc(r[0]) + ' + ' + r[1] + '</td><td class="out">' + esc(r[2]) + '</td><td>+ ' + r[3] +
+  '</td><td class="out">' + esc(r[4]) + '</td></tr>').join("");
+
+/*{{CODE}}*/
+document.getElementById("code").innerHTML = CODE.map(r =>
+  '<tr><td>' + esc(r[0]) + ' + ' + r[1] + '</td><td class="out">' + esc(r[2]) + '</td></tr>').join("");
 
 /*{{ARC}}*/
 document.getElementById("arcane").innerHTML = ARC.map(r =>

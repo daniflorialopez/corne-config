@@ -1,0 +1,180 @@
+# Hand-written cases for behaviour the briefs describe in prose but give no
+# text row for, and for the rules that predate them. An empty right-hand side
+# means nothing is left on screen.
+# An edit, a cursor move or a layer hold closes the context.
+t Bspc Arcane	
+t Left Arcane	t
+t Hold(NAV) Arcane	t
+t Hold(SYM) Magic	t
+t Hold(NUM) More	t
+v Bspc Magic	
+v Left Magic	v
+v Esc Magic	v
+l More Bspc More	l
+l More Left More	lf
+d Arcane Bspc Magic	de
+d Arcane Left Magic	der
+T+K Bspc Magic	
+Space Bspc Magic	
+Space Left Magic	␠
+Space Hold(NAV) Arcane	␠
+g Hold(NAV) More	g
+j Left More	j
+a Bspc Magic	
+y Hold(SYM) Magic	y
+
+# Ctrl, Alt or Gui closes it too, even when released before the request.
+v Hold(Ctrl) Magic	v
+v Hold(Alt) More	v
+v Hold(Gui) Magic	v
+k Hold(Ctrl) Magic	k
+k Magic Hold(Ctrl) Magic	q
+k Magic Hold(Alt) More	q
+T+K Hold(Gui) Magic	q
+i Magic Hold(Gui) Magic	is
+l More Hold(Ctrl) More	lf
+d Arcane Hold(Ctrl) Magic	der
+t More Hold(Alt) More	ts
+p Magic Hold(Gui) More	ph
+a Hold(Ctrl) Magic	a
+y Hold(Alt) Magic	y
+
+# A key pressed under Ctrl, Alt or Gui is a command and never a starter:
+# no Backspace, no Compose, no text on its behalf.
+Ctrl+v Magic	
+x Ctrl+v Magic	x
+x Ctrl+v More	x
+x Alt+d Arcane	x
+x Gui+k Magic	x
+x Ctrl+t Arcane	x
+x Ctrl+a Magic	x
+x Ctrl+Space Magic	x
+x Ctrl+T+K Magic	x
+x Ctrl+l More More	x
+x Gui+e Arcane	x
+
+# A hold types nothing, so it arms nothing.
+Hold(SYM) Magic	
+Hold(SYM) More	
+Hold(NUM) Magic	
+Hold(Shift) Magic	
+Hold(Shift) Arcane	
+Hold(Ctrl) More	
+x Hold(SYM) Magic	x
+
+# A Shift pressed AFTER the starter closes the context like any other key.
+# This is the home-row misfire: T or A meant as a tap, resolved as a hold, with
+# the adaptive key rolled inside it. Nothing may happen to the letter before.
+v Hold(Shift) Magic	v
+d Hold(Shift) Arcane	d
+x Hold(Shift) Magic	x
+b a Shift+Magic	ba
+d e u Shift+Arcane	deu
+i Shift+More	i
+k Shift+Magic	k
+l More Shift+More	lf
+a Arcane Shift+Arcane	á
+Space Shift+Magic	␠
+
+# Generated text is terminal.
+t More Arcane	ts
+n Magic Arcane	ng
+e Magic Arcane	es
+Space Magic Magic	␠the
+Space Magic More	␠the
+Space More Magic	␠of
+Space Magic Arcane	␠the
+c More Magic	ck
+s More More	sta
+m More Magic	ment
+w More More	with
+
+# A chord output is a letter nobody pressed.
+J+G Arcane	z
+I+Y Arcane	s
+I+Y More	s
+Esc+A More	k
+A+U More	f
+E+O Arcane	v
+Period+E Magic	x
+
+# The plain q of the symbol layer is not a text q.
+q Magic	q
+q More	q
+
+# Code and punctuation rules, unchanged by the redesign.
+Period Magic	./
+Key(-) Magic	->
+Key(/) Magic	/*
+Shift+Period Magic	/*
+Key(*) Magic	*/
+Comma Magic	,␠
+Key(:) Magic	:␠
+Key(!) Magic	!=
+Key(<) Magic	<=
+Key(>) Magic	>=
+Key(~) Magic	~/
+Key($) Magic	${}
+Key($) Magic x	${x}
+Period Magic Magic	./
+Key(-) Magic Magic	->
+Key(/) Magic Magic	/*
+Period Arcane	·
+Key(;) Arcane	·
+Key(1) Arcane	¡
+Shift+Comma Arcane	¿
+Key(@) Arcane	€
+l Period Arcane l	l·l
+Period Arcane Arcane	·
+Period More	.
+Comma More	,
+
+# The accent cycle.
+a Arcane	á
+a Arcane Arcane	à
+a Arcane Arcane Arcane	ä
+a Arcane Arcane Arcane Arcane	á
+e Arcane	é
+i Arcane Arcane	ì
+o Arcane Arcane Arcane	ö
+u Arcane	ú
+Shift+A Arcane	Á
+Shift+A Arcane Arcane Arcane	Ä
+Shift+O Arcane	Ó
+CapsWord u Arcane Arcane Arcane	Ü
+e Arcane Magic	é
+e Arcane More	é
+e Arcane Magic Arcane	é
+i Arcane Magic	í
+a Arcane Magic	á
+o Arcane n	ón
+u Arcane Space Magic	ú␠the
+n Arcane Arcane	ñ
+Shift+N Arcane	Ñ
+s Arcane Arcane	ß
+c Arcane Arcane	ç
+n Arcane Magic	ñ
+e s Arcane	eß
+
+# Repeat copies the last character that reached the host.
+a Repeat	aa
+Shift+A Repeat	AA
+CapsWord a b Repeat	ABB
+Period Repeat	..
+Space Repeat	␠␠
+e Arcane Repeat	éé
+n Arcane Repeat	ññ
+Shift+N Arcane Repeat	ÑÑ
+a Arcane Arcane Repeat	àà
+Space Arcane Repeat Repeat	␠III
+Key(-) Magic Repeat	->>
+n Magic Magic Repeat	n'tt
+a Repeat Arcane	aa
+e Repeat Magic	ee
+
+# Caps Word.
+CapsWord n Magic Magic	N'T
+CapsWord h Magic Space h Magic	HAVE␠have
+CapsWord Space Magic	␠the
+CapsWord v Magic Space v Magic	IÓN␠ión
+CapsWord s Arcane	ẞ
