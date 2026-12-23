@@ -29,6 +29,9 @@ CASES = os.path.join(HERE, 'cases')
 
 
 def load_checker(path):
+    # The checker lives next to the briefs, outside this repository. Importing
+    # it must not leave a __pycache__ behind there.
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location('route_check', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
