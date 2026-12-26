@@ -1665,17 +1665,22 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * Layer 2 — Symbols          (hold Space, right middle thumb)
      *
      *   ! @ # $ %   ||   XXXX   q    |    \    z
-     *   ^ & * + =   ||     -    (    {    [    <
+     *   ^ & * + =   ||     !    (    {    [    <
      *   ~ - _ : ;   ||     `    )    }    ]    >
      *
      *   extra cols and all six thumbs: transparent
      *
      * Brackets are stacked in pairs: open on the home row, close directly
      * below it.  q and z are the slow path -- T+K and J+G are the fast one.
+     *
+     * The right inner home key is a second '!', on trial (SYM design v1): the
+     * same literal as the one on X, for the other hand. It was a second minus;
+     * the minus on P stays. On the base layer the key is still Magic, so with
+     * Space let go "! Magic" is "!=" from one key.
      */
     [_SYM] = LAYOUT_split_3x5_3_ex2(
         S(KC_1),   S(KC_2),   S(KC_3),   S(KC_4),   S(KC_5),   _______,     _______, XXXXXXX,    KC_Q,    S(KC_BSLS), KC_BSLS,    KC_Z,
-        S(KC_6),   S(KC_7),   S(KC_8),   S(KC_EQL), KC_EQL,    _______,     _______, KC_MINS,    S(KC_9),    S(KC_LBRC), KC_LBRC,    S(KC_COMM),
+        S(KC_6),   S(KC_7),   S(KC_8),   S(KC_EQL), KC_EQL,    _______,     _______, S(KC_1),    S(KC_9),    S(KC_LBRC), KC_LBRC,    S(KC_COMM),
         S(KC_GRV), KC_MINS,   S(KC_MINS), S(KC_SCLN), KC_SCLN,                       KC_GRV,     S(KC_0),    S(KC_RBRC), KC_RBRC,    S(KC_DOT),
                                           _______, _______, _______,                      _______, _______, _______
     ),

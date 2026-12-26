@@ -59,6 +59,7 @@ LAYER_META = {
         notes=[
             "Shifted number row on the left. Brackets in matched pairs on the right: open on the home row, close on the bottom row directly below it.",
             "<code>q</code> and <code>z</code> live here as a fallback — the fast way to reach them is the <code>T+K</code> and <code>J+G</code> chords.",
+            "The right inner home key is a second <code>!</code>, on trial: the same character as the one on <code>X</code>, for the other hand. Minus is on <code>P</code>. Let Space go and that key is Magic again, so <code>!</code> then Magic is <code>!=</code> from one key.",
         ]),
     '_NUM': dict(
         id='num', name='Numbers / Function', how='hold R — left inner thumb — or hold O',

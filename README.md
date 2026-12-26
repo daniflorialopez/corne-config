@@ -312,6 +312,16 @@ The same keys after a symbol. Symbols count from any layer.
 | `!` Magic | `!=` | | `@` Arcane | `€` |
 | `.` or `;` Arcane | `·` | | | |
 
+**A second `!`, on trial.** While Space is held, the right inner home key —
+Magic on the base layer — types `!`, the same character as the one on `X`, for
+the other hand (SYM design v1; it was a second minus, and the minus on `P`
+stays). With Space still down a second press is `!!`; with Space let go the key
+is Magic again, so `!` Magic is `!=` from one key. The mark needs Space to be a
+hold. Straight after a letter, inside the 150 ms of Flow Tap, Space is a space
+and the key under the mark is then Magic after a space: `No the`, where the
+mark on `X` gives `No x`. `tests/qmk/vibranium_f/test_sym.cpp` has both sides of
+that line.
+
 **Period keeps both of its shortcuts.** A fresh physical Period closes whatever
 came before it and starts its own action: Magic appends a slash, Arcane replaces
 the period with a middle dot, More does nothing. The v20.4 reference model did
@@ -718,6 +728,7 @@ change shows up as a failing test.
 | File | What it holds |
 |---|---|
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
+| `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
