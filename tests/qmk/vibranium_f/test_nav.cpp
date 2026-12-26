@@ -615,16 +615,19 @@ INSTANTIATE_TEST_SUITE_P(Action, NavCancel, testing::ValuesIn(cancels), cancel_n
 // The design note's row 8 names Y, B, W and G next to H; all five are in the
 // table above as ctrl_backspace, ctrl_delete, undo, paste and delete.
 
-// "Preserve ordinary Repeat": Repeat skips F9, as it always has, and replays
-// the movement before it. Reverse does not follow it there.
-TEST_F(Nav, repeat_still_reaches_past_a_key_it_does_not_remember_but_reverse_does_not) {
+// Neither Repeat nor Reverse reaches back past a key Repeat does not
+// remember. Until the Repeat correction that followed SYM v1, Repeat did: it
+// skipped F9 and replayed the movement before it, and the NAV v1 note's
+// "Preserve ordinary Repeat" was read as keeping that. The correction and its
+// tests are in test_repeat_forget.cpp.
+TEST_F(Nav, neither_repeat_nor_reverse_reaches_past_a_key_repeat_does_not_remember) {
     nav({"u"});
     pause();
     num({"t"});  // F9
     repeat();
     nav({"More"});
 
-    EXPECT_EQ(chords(), "Ctrl+Left F9 Ctrl+Left") << trace();
+    EXPECT_EQ(chords(), "Ctrl+Left F9") << trace();
 }
 
 TEST_F(Nav, a_compose_character_cannot_be_reversed) {

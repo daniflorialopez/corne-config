@@ -389,3 +389,22 @@ CapsWord b Key(-) Repeat b	B__B
 CapsWord b Key(_) Repeat b	B__B
 CapsWord b Key(:) Repeat b	B::b
 b Key(-) Repeat	b--
+
+# Repeat never reaches back. A key it cannot replay makes it forget, so after
+# Esc there is nothing, not the key from before the Esc; the next key it
+# remembers is repeated as ever. (Enter is the same key for this purpose, but
+# a line break cannot be written in this file; tests/qmk has it.)
+b Esc Repeat	b
+b Esc Repeat y Repeat	byy
+Key(%) Esc Repeat	%
+c Arcane Esc Repeat	ç
+Shift+Period Esc Repeat	/
+t Magic Esc Repeat	th
+# What is not an action leaves the memory alone.
+b Hold(Shift) Repeat	bb
+b Hold(Ctrl) Repeat	bb
+b Hold(NAV) Repeat	bb
+b Hold(SYM) Repeat	bb
+b Hold(NUM) Repeat	bb
+b CapsWord Repeat Period	bB.
+c Arcane Hold(SYM) Repeat	çç

@@ -434,6 +434,7 @@ static void reset(void) {
     hd_accent_upper       = false;
     hd_repeat_last        = KC_NO;
     hd_repeat_mods        = 0;
+    hd_repeat_chosen      = false;
     hd_repeat_seq         = NULL;
     hd_repeat_seq_shifted = false;
     hd_rev_ok             = false;

@@ -435,21 +435,21 @@ TEST_F(SymRepeatPunctuation, ctrl_shift_period_is_repeated_as_the_ctrl_slash_it_
     EXPECT_EQ(last_report(), "-") << trace();
 }
 
-// Not changed, and written down so that it is not mistaken for the fix: with
-// Shift STILL HELD when Repeat is tapped, Repeat adds the held Shift to what
-// it sends, as it does for every key ("a", Shift+Repeat is "aA"). So here the
-// second character is a question mark.
-TEST_F(SymRepeatPunctuation, with_shift_still_held_at_repeat_the_held_shift_is_added_as_for_any_key) {
+// With Shift STILL HELD when Repeat is tapped it is the slash as well. This
+// test pinned "/?" when the file was written: Repeat added the held Shift to
+// what it sent, as it does for every other key ("a", Shift+Repeat is "aA").
+// The correction and the rest of its tests are in test_repeat_forget.cpp.
+TEST_F(SymRepeatPunctuation, with_shift_still_held_at_repeat_it_is_the_slash_again) {
     down("t", 300);
     settled("Period");
     forget();
     repeat();
 
-    EXPECT_EQ(keys(), "Shift+/") << trace();
+    EXPECT_EQ(keys(), "/") << trace();
     EXPECT_EQ(last_report(), "Shift") << trace();
 
     up("t", 300);
-    EXPECT_EQ(text(), "/?") << trace();
+    EXPECT_EQ(text(), "//") << trace();
 }
 
 // ---------------------------------------------------------------------------

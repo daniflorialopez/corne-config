@@ -459,8 +459,14 @@ static const hd_compose_seq_t *hd_accented_vowel_seq(uint16_t base, uint8_t step
 // Compose character. The adaptive keys write here after every emission, so
 // Repeat after "tsch" gives another h, and Repeat after a c-cedilla gives
 // another c-cedilla rather than a bare c.
+//
+// It holds the LAST thing done, or nothing. Every key press either writes
+// here or blanks it (process_record_user, hd_repeat_keeps): after Enter, Esc
+// or a function key there is nothing to replay, rather than the Delete or the
+// paste from before that key.
 static uint16_t                hd_repeat_last        = KC_NO;
 static uint8_t                 hd_repeat_mods        = 0;
+static bool                    hd_repeat_chosen      = false;
 static const hd_compose_seq_t *hd_repeat_seq         = NULL;
 static bool                    hd_repeat_seq_shifted = false;
 
@@ -469,9 +475,10 @@ static void hd_repeat_remember(uint16_t keycode) {
     if (keycode == KC_NO) {
         return;
     }
-    hd_repeat_last = keycode;
-    hd_repeat_mods = get_mods() | get_oneshot_mods();
-    hd_repeat_seq  = NULL;
+    hd_repeat_last   = keycode;
+    hd_repeat_mods   = get_mods() | get_oneshot_mods();
+    hd_repeat_chosen = false;
+    hd_repeat_seq    = NULL;
 }
 
 // A character that Period, Comma or Apostrophe chose by Shift. The choice is
@@ -479,16 +486,21 @@ static void hd_repeat_remember(uint16_t keycode) {
 // made it is not kept with it. Kept, it came back on Repeat as Shift+"/", a
 // question mark. Ctrl, Alt and Gui are kept: a shortcut is repeated as the
 // shortcut it was.
+//
+// hd_repeat_chosen says the same about a Shift that is down when Repeat is
+// tapped: it is set aside for the tap, as the key itself sets it aside.
 static void hd_repeat_remember_chosen(uint16_t keycode) {
     hd_repeat_remember(keycode);
-    hd_repeat_mods &= ~MOD_MASK_SHIFT;
+    hd_repeat_mods  &= ~MOD_MASK_SHIFT;
+    hd_repeat_chosen = true;
 }
 
 // A character the firmware typed: its case is already in the keycode.
 static void hd_repeat_remember_emitted(uint16_t keycode) {
-    hd_repeat_last = keycode;
-    hd_repeat_mods = 0;
-    hd_repeat_seq  = NULL;
+    hd_repeat_last   = keycode;
+    hd_repeat_mods   = 0;
+    hd_repeat_chosen = false;
+    hd_repeat_seq    = NULL;
 }
 
 static void hd_repeat_remember_seq(const hd_compose_seq_t *seq, bool shifted) {
@@ -498,11 +510,12 @@ static void hd_repeat_remember_seq(const hd_compose_seq_t *seq, bool shifted) {
 
 // Nothing left to replay: both kinds of memory, the key and the Compose
 // character. Repeat is silent until a key is remembered again, and so is
-// Reverse Repeat, which reads the same memory. Only the window switcher calls
-// this.
+// Reverse Repeat, which reads the same memory. Called when the window
+// switcher starts, and at every press that is an action Repeat cannot replay.
 static void hd_repeat_forget(void) {
     hd_repeat_last        = KC_NO;
     hd_repeat_mods        = 0;
+    hd_repeat_chosen      = false;
     hd_repeat_seq         = NULL;
     hd_repeat_seq_shifted = false;
 }
@@ -518,6 +531,7 @@ static void hd_do_repeat(void) {
 
     uint8_t mods         = get_mods();
     uint8_t oneshot_mods = get_oneshot_mods();
+    uint8_t held         = mods | oneshot_mods;
     uint8_t extra        = hd_repeat_mods;
 
     // Repeat returns false from process_record_user, so Caps Word never sees
@@ -528,9 +542,17 @@ static void hd_do_repeat(void) {
         extra |= MOD_BIT(KC_LSFT);
     }
 
+    // A character Period, Comma or Apostrophe chose is that character whatever
+    // Shift is doing now. With the Shift that chose the slash still down,
+    // Repeat sent Shift+"/": "/?". The Shift is lifted for the tap and put
+    // back after it, like the key does it. Ctrl, Alt and Gui are not touched.
+    if (hd_repeat_chosen) {
+        held &= ~MOD_MASK_SHIFT;
+    }
+
     // Approximate QMK Repeat behavior: remembered mods are combined with mods
     // currently held while pressing Repeat.
-    set_mods(mods | oneshot_mods | extra);
+    set_mods(held | extra);
     set_oneshot_mods(0);
     send_keyboard_report();
 
@@ -700,8 +722,9 @@ static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
     switch (keycode) {
         // The symbols of _SYM and _NUM that are no starters. No rule follows
         // them, but they are characters like the rest: a key Repeat does not
-        // know is skipped, and Repeat then replays whatever came BEFORE it --
-        // a Delete, a paste. tests/qmk sweeps both layers for more of these.
+        // know is not repeated. (Until hd_repeat_keeps it was skipped, and
+        // Repeat replayed whatever came BEFORE it -- a Delete, a paste.)
+        // tests/qmk sweeps both layers for more of these.
         case S(KC_5):     // %
         case S(KC_6):     // ^
         case S(KC_7):     // &
@@ -1092,11 +1115,13 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
 // and a held Ctrl with Left are one and the same command here.
 //
 // hd_rev_ok is the only state: "what Repeat holds is one of the nine, and
-// nothing has happened since". Repeat's memory alone would not do, because it
-// skips the keys it has no use for (F5, Esc, Enter) and Reverse would reach
-// back past them to an older movement. So every press closes hd_rev_ok except
-// the ones that are not actions: a modifier, a layer hold, Repeat, and Reverse
-// itself. Releases never count.
+// nothing has happened since". Repeat's memory alone would not do. It is
+// blanked by the keys Repeat has no use for (F5, Esc, Enter), but it outlives
+// presses that Reverse must not reach back past -- Caps Word, a tapped Lang,
+// an adaptive key with nothing to do -- and it is also written by what the
+// Alt Repeat of the QWERTY route sends, which nobody pressed. So every press
+// closes hd_rev_ok except the ones that are not actions: a modifier, a layer
+// hold, Repeat, and Reverse itself. Releases never count.
 static bool hd_rev_ok = false;
 
 // The four modifiers with left and right folded together, as the left-hand
@@ -1169,6 +1194,31 @@ static bool hd_rev_keeps(uint16_t keycode, keyrecord_t *record) {
         case QK_MOD_TAP ... QK_MOD_TAP_MAX:
         case QK_LAYER_TAP ... QK_LAYER_TAP_MAX:
             return record->tap.count == 0;  // held: a modifier, or a layer
+    }
+    return false;
+}
+
+// The same question for Repeat's own memory: is this press an action? If it
+// is and Repeat cannot replay it, the memory is blanked, so that Repeat never
+// reaches back past it. Delete, Enter, Repeat used to delete again.
+//
+// Not actions, besides the ones above: Caps Word, which is a kind of Shift; a
+// one-shot layer (the tapped Lang), which is a layer waiting for its key; and
+// the adaptive keys, which write the memory themselves when they type
+// something and have done nothing when they do not.
+//
+// Everything else counts, also what sends nothing to the host: a layer
+// toggle, the default-layer switch, a dead position. A key added to a layer
+// later is therefore safe without being listed anywhere: it is remembered if
+// hd_repeat_normalize_key knows it, and makes Repeat silent if not.
+static bool hd_repeat_keeps(uint16_t keycode, keyrecord_t *record) {
+    if (hd_rev_keeps(keycode, record) || hd_is_adaptive_key(keycode)) {
+        return true;
+    }
+    switch (keycode) {
+        case CW_TOGG:
+        case QK_ONE_SHOT_LAYER ... QK_ONE_SHOT_LAYER_MAX:
+            return true;
     }
     return false;
 }
@@ -1391,6 +1441,13 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     // opens it again at the bottom of this function.
     if (record->event.pressed && !hd_rev_keeps(keycode, record)) {
         hd_rev_ok = false;
+    }
+
+    // Repeat: any action blanks its memory. A key it can replay is written
+    // back below -- by the tracking at the bottom, or by the key's own case
+    // in the switch -- so only the keys it cannot replay leave it empty.
+    if (record->event.pressed && !hd_repeat_keeps(keycode, record)) {
+        hd_repeat_forget();
     }
 
     switch (keycode) {

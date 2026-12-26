@@ -387,15 +387,17 @@ TEST_F(Lang, a_later_letter_or_command_replaces_it) {
     EXPECT_EQ(keys(), "Del") << trace();
 }
 
-// A key Repeat does not remember leaves the character standing, as it leaves
-// a letter standing.
-TEST_F(Lang, a_key_repeat_does_not_remember_leaves_it_standing) {
+// A key Repeat does not remember makes it forget the character, as it makes
+// it forget a letter. Until the Repeat correction that followed SYM v1 the
+// character was left standing, and Repeat reached back past the Esc to it.
+// The correction and its tests are in test_repeat_forget.cpp.
+TEST_F(Lang, a_key_repeat_does_not_remember_makes_it_forget_the_character) {
     lang("Enter");
     settled("Esc");
     forget();
     repeat();
 
-    EXPECT_EQ(keys(), "Compose ' A") << "Repeat did not copy the Lang character\n" << trace();
+    EXPECT_EQ(reports(), "") << "Repeat reached back past the Esc\n" << trace();
 }
 
 // Caps Word capitalises a Lang character and stays on, as before. Repeat

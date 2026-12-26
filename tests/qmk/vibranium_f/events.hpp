@@ -65,6 +65,10 @@ class Events : public TestFixture {
         vib_reset();
         host_reset();
         EXPECT_CALL(driver, send_keyboard_mock(_)).Times(AnyNumber()).WillRepeatedly(Invoke([this](report_keyboard_t &report) { on_report(report); }));
+        // The media keys of the Sys layer go out as consumer reports. They are
+        // let through and not recorded: the three views are of the keyboard
+        // reports only.
+        EXPECT_CALL(driver, send_extra_mock(_)).Times(AnyNumber());
     }
 
     ~Events() {

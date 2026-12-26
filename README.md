@@ -376,9 +376,22 @@ adaptive context like any other key.
 
 Every character of the Sym layer and the Num pad is such a key, whether or not
 an adaptive rule starts from it: `%` Repeat is `%%`. Where Shift only *chooses*
-the character it is not repeated with it: Shift+Period is `/`, and Repeat once
-Shift has been let go is another `/`, not `?`. Inside Caps Word a minus is typed
-as an underscore, and so is its Repeat.
+the character, Repeat gives that character again whatever Shift is doing by
+then: Shift+Period is `/`, and Repeat is another `/`, not `?`, with the Shift
+let go or still held. The other way round, Period and then Repeat with Shift
+held is `..`. That is Period, Comma and Apostrophe only; a letter repeated with
+Shift held is a capital, as it always was. Inside Caps Word a minus is typed as
+an underscore, and so is its Repeat.
+
+**Repeat never reaches back.** It holds the last thing you did, or nothing. A
+key it cannot replay makes it forget: Enter, Esc, a function key other than
+`F3`, a media key, anything on the Sys layer, a dead position. So Nav+`H`,
+Enter, Repeat deletes once, and Repeat then stays silent until the next key it
+does remember. What is not an action leaves the memory alone: a modifier, a
+layer that is held or one-shot (Nav, Sym, Num, Sys, a tapped Lang), Caps Word,
+an adaptive key with nothing to act on, Repeat itself and Reverse. The rule is
+written that way round on purpose (`hd_repeat_keeps`): a key added to a layer
+later is either remembered or makes Repeat silent, never skipped.
 
 It repeats commands the same way: a movement with the Shift or Ctrl that was
 held with it, so a selection made on Nav is extended by Repeat after everything
@@ -506,8 +519,10 @@ Reverse has no history of its own. It reads what Repeat would replay
 disagree about the command. One flag, `hd_rev_ok`, says whether that memory may
 be reversed: it opens on one of the nine and closes at any other press that is
 not a modifier, a layer hold, Repeat or Reverse itself. The flag is needed
-because Repeat skips keys it has no use for (Esc, Enter, the other F-keys) and
-would otherwise let Reverse reach past them.
+because Repeat's memory is wider than what may be reversed: it outlives Caps
+Word, a tapped Lang and an adaptive key with nothing to act on, which Reverse
+must not reach past, and it is also written by what the Alt Repeat of the
+QWERTY route sends, which nobody pressed.
 
 ### Nav from QWERTY
 
@@ -733,6 +748,7 @@ change shows up as a failing test.
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
+| `test_repeat_forget.cpp` | Repeat after a key it cannot replay: eleven such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |
 
 The Nav layer is tested here and only here — the simulator has no layers and no
 commands. `test_nav.cpp` checks what reaches the host as key presses with
