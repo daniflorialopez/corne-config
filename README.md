@@ -360,8 +360,9 @@ Repeat copies **the last character that reached the host, in the case it had**.
 After a key you pressed, that is the key with the mods held at the time. After
 an adaptive rule it is the rule's last letter — `t` Arcane Repeat is `tschh`,
 `Shift+A` Magic Repeat is `TT`. After a Compose character it is that character:
-`c` Arcane Repeat is `çç`. Repeat closes the adaptive context like any other
-key.
+`c` Arcane Repeat is `çç`, and a character tapped from the Lang layer is
+repeated the same way, capital or small as it was typed. Repeat closes the
+adaptive context like any other key.
 
 It repeats commands the same way: a movement with the Shift or Ctrl that was
 held with it, so a selection made on Nav is extended by Repeat after everything
@@ -713,6 +714,7 @@ change shows up as a failing test.
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
 | `test_events.cpp` | the base layer and the adaptive keys |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
+| `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 
 The Nav layer is tested here and only here — the simulator has no layers and no
 commands. `test_nav.cpp` checks what reaches the host as key presses with

@@ -70,7 +70,7 @@ LAYER_META = {
         id='lang', name='Language / Compose', how='tap Lang — left extra column, top',
         notes=[
             "A one-shot layer: tap it, then tap the character. This is the explicit route — day to day the Arcane thumb key is faster, because it works from the letter you already typed.",
-            "Laid out by mark, one row each: acute, grave, diaeresis.",
+            "Laid out by mark, one row each: acute, grave, diaeresis. Repeat copies the character, capital or small as it was typed.",
         ]),
     '_SYS': dict(
         id='sys', name='System', how='hold Sys — either extra column, home row',

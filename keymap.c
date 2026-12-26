@@ -1449,7 +1449,15 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         // replacing a trigger, so unlike Arcane there is no backspace.
         case XC_AACU ... XC_MDOT:
             if (record->event.pressed) {
-                hd_compose_send(HD_SEQ(keycode), hd_shifted() || is_caps_word_on());
+                // Remembered for Repeat like every other Compose character,
+                // in the case it is sent in. Without this Repeat replayed
+                // whatever came before Lang: a Delete, a paste. Nothing is
+                // armed: a character from here is no starter for the adaptive
+                // keys, and Reverse has no opposite for it.
+                const hd_compose_seq_t *seq   = HD_SEQ(keycode);
+                const bool              upper = hd_shifted() || is_caps_word_on();
+                hd_compose_send(seq, upper);
+                hd_repeat_remember_seq(seq, upper);
             }
             return false;
 
