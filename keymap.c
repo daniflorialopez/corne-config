@@ -474,6 +474,16 @@ static void hd_repeat_remember(uint16_t keycode) {
     hd_repeat_seq  = NULL;
 }
 
+// A character that Period, Comma or Apostrophe chose by Shift. The choice is
+// already in the keycode -- Shift+Period IS the slash -- so the Shift that
+// made it is not kept with it. Kept, it came back on Repeat as Shift+"/", a
+// question mark. Ctrl, Alt and Gui are kept: a shortcut is repeated as the
+// shortcut it was.
+static void hd_repeat_remember_chosen(uint16_t keycode) {
+    hd_repeat_remember(keycode);
+    hd_repeat_mods &= ~MOD_MASK_SHIFT;
+}
+
 // A character the firmware typed: its case is already in the keycode.
 static void hd_repeat_remember_emitted(uint16_t keycode) {
     hd_repeat_last = keycode;
@@ -511,8 +521,10 @@ static void hd_do_repeat(void) {
     uint8_t extra        = hd_repeat_mods;
 
     // Repeat returns false from process_record_user, so Caps Word never sees
-    // it and never re-adds its weak Shift. Put it back by hand.
-    if (hd_caps_letter(hd_repeat_last)) {
+    // it and never re-adds its weak Shift. Put it back by hand: for a letter,
+    // and for the minus, which Caps Word types as an underscore (QMK's
+    // caps_word_press_user). A minus that was a shortcut stays the shortcut.
+    if (hd_caps_letter(hd_repeat_last) || (is_caps_word_on() && hd_repeat_last == KC_MINS && !(extra & MOD_MASK_CAG))) {
         extra |= MOD_BIT(KC_LSFT);
     }
 
@@ -686,6 +698,18 @@ static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
     }
 
     switch (keycode) {
+        // The symbols of _SYM and _NUM that are no starters. No rule follows
+        // them, but they are characters like the rest: a key Repeat does not
+        // know is skipped, and Repeat then replays whatever came BEFORE it --
+        // a Delete, a paste. tests/qmk sweeps both layers for more of these.
+        case S(KC_5):     // %
+        case S(KC_6):     // ^
+        case S(KC_7):     // &
+        case S(KC_EQL):   // +
+        case S(KC_MINS):  // _
+        case S(KC_BSLS):  // |
+            return keycode;
+
         // Navigation/editing keys that should be repeatable.
         case KC_LEFT: case KC_RGHT: case KC_UP: case KC_DOWN:
         case KC_HOME: case KC_END: case KC_PGUP: case KC_PGDN:
@@ -1492,7 +1516,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 uint16_t out = hd_shifted() ? KC_SLSH : KC_DOT;
                 tap_code16_without_user_shift(out);
                 hd_arm(out);
-                hd_repeat_remember(out);
+                hd_repeat_remember_chosen(out);
             }
             return false;
 
@@ -1507,7 +1531,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 uint16_t out = hd_shifted() ? S(KC_SLSH) : KC_COMM;
                 tap_code16_without_user_shift(out);
                 hd_arm(out);
-                hd_repeat_remember(out);
+                hd_repeat_remember_chosen(out);
             }
             return false;
 
@@ -1522,7 +1546,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 uint16_t out = hd_shifted() ? S(KC_QUOT) : KC_QUOT;
                 tap_code16_without_user_shift(out);
                 hd_arm(out);
-                hd_repeat_remember(out);
+                hd_repeat_remember_chosen(out);
             }
             return false;
     }

@@ -356,3 +356,36 @@ Shift+E Arcane Arcane Hold(NAV) Arcane	È
 Period Hold(NAV) Magic	.
 e Magic Hold(NAV) Repeat	ess
 Shift+A Magic Hold(NAV) Repeat	TT
+
+# Repeat after a symbol (SYM design v1). Six symbols were unknown to Repeat,
+# which then replayed the key before them; Del types nothing here, so a
+# second one would not show -- tests/qmk checks the key events.
+b Key(%) Repeat	b%%
+b Key(^) Repeat	b^^
+b Key(&) Repeat	b&&
+b Key(+) Repeat	b++
+b Key(_) Repeat	b__
+b Key(|) Repeat	b||
+Del Key(%) Repeat	%%
+a Arcane Key(%) Repeat	á%%
+c Arcane Key(|) Repeat	ç||
+Key(%) Repeat Repeat	%%%
+Key(%) Magic	%
+Key(&) More	&
+Key(+) Arcane	+
+
+# Shift chooses the character of the three punctuation keys. Repeat sends
+# that character, not the character with the Shift put back on.
+Shift+Period Repeat	//
+Shift+Period Repeat Repeat	///
+Shift+Comma Repeat	??
+Shift+Apostrophe Repeat	""
+Comma Repeat	,,
+Apostrophe Repeat	''
+
+# Inside Caps Word a minus is an underscore, and so is its Repeat. The colon
+# ends the word.
+CapsWord b Key(-) Repeat b	B__B
+CapsWord b Key(_) Repeat b	B__B
+CapsWord b Key(:) Repeat b	B::b
+b Key(-) Repeat	b--

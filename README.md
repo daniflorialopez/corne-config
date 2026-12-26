@@ -364,6 +364,12 @@ an adaptive rule it is the rule's last letter — `t` Arcane Repeat is `tschh`,
 repeated the same way, capital or small as it was typed. Repeat closes the
 adaptive context like any other key.
 
+Every character of the Sym layer and the Num pad is such a key, whether or not
+an adaptive rule starts from it: `%` Repeat is `%%`. Where Shift only *chooses*
+the character it is not repeated with it: Shift+Period is `/`, and Repeat once
+Shift has been let go is another `/`, not `?`. Inside Caps Word a minus is typed
+as an underscore, and so is its Repeat.
+
 It repeats commands the same way: a movement with the Shift or Ctrl that was
 held with it, so a selection made on Nav is extended by Repeat after everything
 has been let go. `F3` is the one function key it remembers, so that find-next
@@ -715,6 +721,7 @@ change shows up as a failing test.
 | `test_events.cpp` | the base layer and the adaptive keys |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
+| `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
 
 The Nav layer is tested here and only here — the simulator has no layers and no
 commands. `test_nav.cpp` checks what reaches the host as key presses with
