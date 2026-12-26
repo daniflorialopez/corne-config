@@ -8,6 +8,8 @@ family of same-finger vertical chords.
 qmk compile -kb crkbd/rev4_1/mini -km vibranium_f
 ```
 
+Getting the result onto the keyboard is under [Flashing](#flashing).
+
 **Open `layers.html` for a drawn diagram of all eight layers.** It is a single
 self-contained file — no CDN, no fonts, no build step — so it works offline and
 can be sent to anyone. The ASCII art in this file and in `keymap.c` covers only
@@ -595,6 +597,53 @@ submodule. On NixOS:
 ```bash
 nix-shell -p gcc gnumake --run "tests/run.sh && tests/qmk/run.sh"
 ```
+
+## Flashing
+
+The board is an RP2040. In bootloader mode it stops being a keyboard and shows
+up as a USB drive labelled `RPI-RP2`; copying a `.uf2` file onto that drive
+flashes it. The drive is mounted by hand here, on `/mnt/rpi-rp2`
+(`sudo mkdir -p /mnt/rpi-rp2` once, if it is missing).
+
+1. Build. The image is written to `qmk_firmware/.build/`.
+
+   ```bash
+   qmk compile -kb crkbd/rev4_1/mini -km vibranium_f
+   ```
+
+2. Put the half with the USB cable into bootloader mode: hold Sys on one half
+   and tap the top extra-column key of either half, which is `QK_BOOT` on the
+   Sys layer. The keyboard stops typing.
+
+   If the keymap is too broken for that, unplug the cable, hold the top outer
+   key of that half and plug it back in. That is QMK's bootmagic; it also
+   resets the stored settings, such as the default layer.
+
+3. Find the drive. Its name changes from one time to the next, so look it up
+   every time instead of reusing the last one.
+
+   ```bash
+   lsblk -f                                # the row labelled RPI-RP2, e.g. sdb1
+   ```
+
+4. Mount it, check it, copy the image, flush, unmount.
+
+   ```bash
+   sudo mount /dev/sdX1 /mnt/rpi-rp2       # the name from lsblk
+   ls /mnt/rpi-rp2                         # INDEX.HTM and INFO_UF2.TXT
+   sudo cp ~/src/qmk_firmware/.build/crkbd_rev4_1_mini_vibranium_f.uf2 /mnt/rpi-rp2/
+   sync
+   sudo umount /mnt/rpi-rp2
+   ```
+
+   The board restarts into the new firmware by itself once the copy is
+   complete, and the drive disappears. The `umount` only clears the mount it
+   leaves behind.
+
+The keymap runs on the half the cable is plugged into, so that is the half
+that has to be flashed. Both halves take the same image — which side a half is
+comes from a pin, not from the firmware — and they are best kept on the same
+one: move the cable to the other half and repeat from step 2.
 
 ## Tools
 
