@@ -66,6 +66,15 @@ void    caps_word_off(void) { caps_word = false; }
 void    clear_oneshot_layer_state(oneshot_fullfillment_t state) { (void)state; }
 bool    is_flow_tap_key(uint16_t keycode) { (void)keycode; return false; }
 
+// What the _NAV code of keymap.c links against. Never reached from a case
+// file: the simulator has no layers, so no _NAV key is ever delivered.
+void   add_weak_mods(uint8_t mods) { weak_mods |= mods; }
+void   del_weak_mods(uint8_t mods) { weak_mods &= (uint8_t)~mods; }
+void   unregister_code(uint8_t code) { (void)code; }
+bool   layer_state_cmp(layer_state_t state, uint8_t layer) { return (state >> layer) & 1; }
+int8_t get_repeat_key_count(void) { return 0; }
+void   set_last_keycode(uint16_t keycode) { (void)keycode; }
+
 static bool is_basic(uint16_t kc) {
     return kc <= QK_BASIC_MAX;
 }
@@ -427,6 +436,8 @@ static void reset(void) {
     hd_repeat_mods        = 0;
     hd_repeat_seq         = NULL;
     hd_repeat_seq_shifted = false;
+    hd_rev_ok             = false;
+    hd_switching          = false;
 }
 
 // Returns false if a token could not be understood.

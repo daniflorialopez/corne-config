@@ -35,11 +35,16 @@ enum layers {
 #define HRM_H   LALT_T(KC_H)
 
 // Shortcuts
+//
+// Copy and Paste are Ctrl+Insert and Shift+Insert, not Ctrl+C and Ctrl+V: the
+// same chords copy and paste in a terminal, where Ctrl+C interrupts, and they
+// are what the NixOS Super+C / Super+V remaps send. Ctrl+C and Ctrl+V stay on
+// the base layer, as the home-row Ctrl with c or v.
 #define UNDO    C(KC_Z)
 #define REDO    C(S(KC_Z))
 #define CUT     C(KC_X)
-#define COPY    C(KC_C)
-#define PASTE   C(KC_V)
+#define COPY    C(KC_INS)
+#define PASTE   S(KC_INS)
 #define SAVE    C(KC_S)
 #define FIND    C(KC_F)
 
@@ -116,6 +121,10 @@ enum custom_keycodes {
     SEL_WORD,
     SEL_LINE,
     KILL_LINE,
+
+    // _NAV only: the window switcher and Reverse Repeat.
+    NAV_WIN,
+    NAV_REV,
 
     // Compose characters, used by the Language layer. The accented vowels must
     // stay as three blocks of five in a-e-i-o-u order: hd_accented_vowel_seq()
@@ -670,6 +679,9 @@ static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
         case KC_LEFT: case KC_RGHT: case KC_UP: case KC_DOWN:
         case KC_HOME: case KC_END: case KC_PGUP: case KC_PGDN:
         case KC_BSPC: case KC_DEL: case KC_INS: case S_TAB:
+        // F3 alone of the function keys: find-next, on _NUM. Repeat has to
+        // carry it out of _NUM, and NAV + More reverses it to Shift+F3.
+        case KC_F3:
         case WORD_L: case WORD_R: case SELW_L: case SELW_R:
         case C_BSPC: case C_DEL:
         case UNDO: case REDO: case CUT: case COPY: case PASTE: case SAVE: case FIND:
@@ -1023,8 +1035,230 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
 #endif
 
 // -----------------------------------------------------------------------------
+// NAV: Reverse Repeat
+// -----------------------------------------------------------------------------
+// NAV + More sends the opposite of the last command, once per tap. Nine pairs,
+// and nothing else:
+//
+//   Left / Right     Ctrl+Left / Ctrl+Right     Home / End     Ctrl+Home / Ctrl+End
+//   Up / Down        Ctrl+Up / Ctrl+Down        PgUp / PgDn
+//   F3 / Shift+F3    Ctrl+Tab / Ctrl+Shift+Tab
+//
+// The first seven keep whatever Shift the command had, so a selection is
+// walked back as a selection. The last two ARE a Shift apart, so Reverse
+// toggles it.
+//
+// There is no second history. Reverse reads the memory Repeat replays --
+// hd_repeat_last and the mods that were down with it -- so the two cannot
+// disagree about what "the command" was. It never writes to that memory, so
+// Repeat still goes the original way however often Reverse is tapped, and
+// Reverse twice is two steps the same way. The memory holds the mods of the
+// press, which is why a selection survives Shift being let go, and why WORD_L
+// and a held Ctrl with Left are one and the same command here.
+//
+// hd_rev_ok is the only state: "what Repeat holds is one of the nine, and
+// nothing has happened since". Repeat's memory alone would not do, because it
+// skips the keys it has no use for (F5, Esc, Enter) and Reverse would reach
+// back past them to an older movement. So every press closes hd_rev_ok except
+// the ones that are not actions: a modifier, a layer hold, Repeat, and Reverse
+// itself. Releases never count.
+static bool hd_rev_ok = false;
+
+// The four modifiers with left and right folded together, as the left-hand
+// MOD_BIT()s -- which is also how the low four bits inside C() and S() are
+// laid out.
+#define HD_CTRL  MOD_BIT(KC_LCTL)
+#define HD_SHIFT MOD_BIT(KC_LSFT)
+
+static uint8_t hd_fold_mods(uint8_t mods) {
+    return (mods | (mods >> 4)) & 0x0F;
+}
+
+typedef struct {
+    uint8_t key;       // the command's key
+    uint8_t opposite;  // the key Reverse sends for it
+    uint8_t needs;     // modifiers the command must have
+    uint8_t allows;    // modifiers it may have besides
+    bool    flip;      // the pair is a Shift apart: Reverse toggles Shift
+} hd_rev_pair_t;
+
+// Exhaustive. A command with Alt or Gui, or with a modifier its row does not
+// allow (Ctrl+PgUp, Alt+Left, plain Tab), has no reverse.
+static const hd_rev_pair_t hd_rev_pairs[] = {
+    {KC_LEFT, KC_RGHT, 0,       HD_CTRL | HD_SHIFT, false},
+    {KC_RGHT, KC_LEFT, 0,       HD_CTRL | HD_SHIFT, false},
+    {KC_UP,   KC_DOWN, 0,       HD_CTRL | HD_SHIFT, false},
+    {KC_DOWN, KC_UP,   0,       HD_CTRL | HD_SHIFT, false},
+    {KC_HOME, KC_END,  0,       HD_CTRL | HD_SHIFT, false},
+    {KC_END,  KC_HOME, 0,       HD_CTRL | HD_SHIFT, false},
+    {KC_PGUP, KC_PGDN, 0,       HD_SHIFT,           false},
+    {KC_PGDN, KC_PGUP, 0,       HD_SHIFT,           false},
+    {KC_F3,   KC_F3,   0,       HD_SHIFT,           true},
+    {KC_TAB,  KC_TAB,  HD_CTRL, HD_SHIFT,           true},
+};
+
+// The opposite of what Repeat would replay: its key, and the modifiers that
+// go with it. False when there is none.
+static bool hd_rev_target(uint8_t *key, uint8_t *mods) {
+    if (hd_repeat_seq != NULL || hd_repeat_last == KC_NO) {
+        return false;
+    }
+
+    uint16_t kc   = hd_repeat_last;
+    uint8_t  held = hd_fold_mods(hd_repeat_mods);
+    if (IS_QK_MODS(kc)) {
+        held |= QK_MODS_GET_MODS(kc) & 0x0F;
+        kc = QK_MODS_GET_BASIC_KEYCODE(kc);
+    }
+
+    for (uint8_t i = 0; i < ARRAY_SIZE(hd_rev_pairs); i++) {
+        const hd_rev_pair_t *pair = &hd_rev_pairs[i];
+        if (kc == pair->key && (held & pair->needs) == pair->needs && !(held & ~(pair->needs | pair->allows))) {
+            *key  = pair->opposite;
+            *mods = pair->flip ? (held ^ HD_SHIFT) : held;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Presses that are not actions, and so leave a reversible command standing.
+static bool hd_rev_keeps(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == REP_NAV || keycode == NAV_REV) {
+        return true;  // Repeat, or the hold that opens _NAV; Reverse itself
+    }
+    switch (keycode) {
+        case KC_LCTL ... KC_RGUI:
+        case QK_MOMENTARY ... QK_MOMENTARY_MAX:
+            return true;
+        case QK_MOD_TAP ... QK_MOD_TAP_MAX:
+        case QK_LAYER_TAP ... QK_LAYER_TAP_MAX:
+            return record->tap.count == 0;  // held: a modifier, or a layer
+    }
+    return false;
+}
+
+static void hd_do_reverse(void) {
+    uint8_t key;
+    uint8_t want;
+    if (!hd_rev_ok || !hd_rev_target(&key, &want)) {
+        return;
+    }
+
+    // A modifier that is down and is no part of the chord would make it some
+    // other command, and a held modifier is not ours to release. Send nothing;
+    // the command stays reversible for when the modifier has been let go.
+    const uint8_t mods = get_mods();
+    if (hd_fold_mods(mods | get_oneshot_mods()) & ~want) {
+        return;
+    }
+
+    // What is held stays held. Only what is missing is added, around the tap.
+    set_mods(mods | want);
+    send_keyboard_report();
+    tap_code(key);
+    set_mods(mods);
+    send_keyboard_report();
+}
+
+// -----------------------------------------------------------------------------
+// NAV: the window switcher
+// -----------------------------------------------------------------------------
+// NAV + F presses Alt and taps Tab, and the Alt then stays down for as long as
+// NAV does. K and V -- Tab and Shift+Tab, which is what they are on _NAV
+// anyway -- step forward and back through the host's switcher, F steps forward
+// again, and letting NAV go lets the Alt go, which is what commits the choice.
+// No timer.
+//
+// The Alt is a WEAK mod, and that is the whole design. QMK keeps weak mods
+// apart from the real ones that a held key registers, so:
+//
+//   - ending the switcher can only take away its own Alt. An Alt that is held
+//     on a key lives in the real mods and is never touched;
+//   - nothing that reads get_mods() -- Repeat's memory, the adaptive keys, the
+//     conflict check of Reverse -- ever sees it.
+//
+// The price: action_exec() clears the weak mods on every physical press
+// (quantum/action.c), before the key is processed and without sending a
+// report. pre_process_record_user() below is the first thing QMK calls after
+// that, for every press, so that is where the Alt is seen to:
+//
+//   - a step puts it straight back, and the host never sees it lifted;
+//   - every OTHER press ends the switcher, deliberately and with a report of
+//     its own, so the Alt is up before that key does anything -- even a
+//     tap-hold key that QMK will not resolve for another 250 ms.
+//
+// A modifier is such a press: Ctrl then K is Ctrl+Tab, not Ctrl+Alt+Tab.
+//
+// Switcher presses stay out of both histories: Repeat's, because they return
+// before the tracking at the bottom of process_record_user, and QMK's own,
+// which only the Alt Repeat of the QWERTY route reads (remember_last_key_user).
+// The first one also closes hd_rev_ok and blanks QMK's last key: once the
+// window has changed there is nothing behind it to reverse.
+static bool hd_switching = false;
+
+static bool hd_is_switch_key(uint16_t keycode) {
+    return keycode == NAV_WIN || keycode == KC_TAB || keycode == S_TAB;
+}
+
+static void hd_switch_step(void) {
+    if (!hd_switching) {
+        hd_switching = true;
+        hd_rev_ok    = false;
+        set_last_keycode(KC_NO);
+    }
+    add_weak_mods(MOD_BIT(KC_LALT));
+    send_keyboard_report();  // the Alt goes down on its own, before the Tab
+    tap_code(KC_TAB);
+}
+
+static void hd_switch_end(void) {
+    if (!hd_switching) {
+        return;
+    }
+    hd_switching = false;
+
+    // Tab up before Alt up, as a hand does it. A step key that is still down
+    // would otherwise go on auto-repeating as a bare Tab, into the window that
+    // has just been switched to.
+    unregister_code(KC_TAB);
+    del_weak_mods(MOD_BIT(KC_LALT));
+    send_keyboard_report();
+}
+
+// However _NAV was entered -- the Repeat thumb, or either Nav key of the
+// QWERTY layer -- leaving it is what commits the switch.
+layer_state_t layer_state_set_user(layer_state_t state) {
+    if (!layer_state_cmp(state, _NAV)) {
+        hd_switch_end();
+    }
+    return state;
+}
+
+// Every physical press, at the moment it happens: before tap-hold resolution,
+// and including the presses process_record_user never sees because QMK takes
+// them first (the QWERTY Alt Repeat with nothing to alternate).
+bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (hd_switching && record->event.pressed) {
+        if (hd_is_switch_key(keycode)) {
+            add_weak_mods(MOD_BIT(KC_LALT));
+        } else {
+            hd_switch_end();
+        }
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
 // Repeat / Alt Repeat tuning
 // -----------------------------------------------------------------------------
+// QK_AREP is on the right inner thumb of _NAV and nowhere else. From the base
+// layer that thumb is the key holding _NAV, so it cannot be pressed; the key
+// is reachable only on the QWERTY route, where _NAV is opened from a separate
+// key and a transparent thumb would expose Sym. It is QMK's own Alt Repeat,
+// with QMK's own history and its generic alternates. Reverse Repeat above is
+// a different key with a different memory, and the two are kept apart: what
+// Alt Repeat sends never becomes a command Reverse will reverse.
 
 uint16_t get_alt_repeat_key_keycode_user(uint16_t keycode, uint8_t mods) {
     bool shifted = mods & MOD_MASK_SHIFT;
@@ -1050,8 +1284,16 @@ bool remember_last_key_user(uint16_t keycode, keyrecord_t *record, uint8_t *reme
         case HD_MAGIC:
         case HD_MORE:
         case HD_ARCANE:
+        case NAV_WIN:
+        case NAV_REV:
         case QK_BOOT:
             return false;
+    }
+    // The steps of the window switcher. QMK asks this before
+    // process_record_user sees the press, so hd_switching still says whether
+    // this Tab is one.
+    if (hd_switching && hd_is_switch_key(keycode)) {
+        return false;
     }
     return true;
 }
@@ -1079,6 +1321,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     // bottom of this function, and used to leave the old trigger live.
     if (record->event.pressed && !hd_is_adaptive_key(keycode)) {
         hd_ctx_clear();
+    }
+
+    // Reverse Repeat: any action closes it. A command that can be reversed
+    // opens it again at the bottom of this function.
+    if (record->event.pressed && !hd_rev_keeps(keycode, record)) {
+        hd_rev_ok = false;
     }
 
     switch (keycode) {
@@ -1125,6 +1373,36 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 hd_adaptive(HD_ON_ARCANE);
             }
             return false;
+
+        // Both end Caps Word, as the keys they stand for would: a movement
+        // or a window switch is not part of the word. They have to do it
+        // themselves for the same reason the punctuation keys below do --
+        // returning false skips process_caps_word.
+        case NAV_WIN:
+            if (record->event.pressed) {
+                caps_word_off();
+                hd_switch_step();
+            }
+            return false;
+
+        case NAV_REV:
+            if (record->event.pressed) {
+                caps_word_off();
+                hd_do_reverse();
+            }
+            return false;
+
+        case KC_TAB:
+        case S_TAB:
+            // K and V on _NAV, and the Tab of the extra column. Outside the
+            // switcher they are ordinary keys and fall through to the tracking
+            // below. Inside it they are its steps: the Alt is already back on
+            // (pre_process_record_user), QMK sends the Tab, and nothing is
+            // remembered.
+            if (hd_switching && record->event.pressed) {
+                return true;
+            }
+            break;
 
         // Language layer. These emit a character outright rather than
         // replacing a trigger, so unlike Arcane there is no backspace.
@@ -1228,13 +1506,27 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             hd_arm(hd_starter_keycode(keycode));
         }
 
-        hd_repeat_remember(hd_repeat_normalize_key(keycode));
+        const uint16_t repeatable = hd_repeat_normalize_key(keycode);
+        hd_repeat_remember(repeatable);
+
+        // Reverse Repeat opens on a key the user pressed themselves that is
+        // now in Repeat's memory and is one of the nine. A key Repeat does
+        // not remember changes nothing here: either it is a modifier or a
+        // layer key, which leave the command standing, or it has already
+        // closed hd_rev_ok at the top. What the Alt Repeat of the QWERTY
+        // route sends arrives as a press too, with a repeat count; it is
+        // remembered as before and reverses nothing.
+        if (repeatable != KC_NO) {
+            uint8_t key;
+            uint8_t mods;
+            hd_rev_ok = get_repeat_key_count() == 0 && hd_rev_target(&key, &mods);
+        }
     }
 
     return true;
 }
-// Only _BASE and _SYM carry ASCII art below; open layers.html in this folder
-// for a drawn diagram of all eight layers, in physical column order.
+// Only _BASE, _NAV and _SYM carry ASCII art below; open layers.html in this
+// folder for a drawn diagram of all eight layers, in physical column order.
 //
 // Reading the arrays: rows 0 and 1 run  L[pinky ring mid index inner extra]
 // then R[extra inner index mid ring pinky];  row 2 drops the extra keys;
@@ -1272,12 +1564,27 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
 
     /*
-     * Layer 1 — Nav/Edit
+     * Layer 1 — Nav/Edit          (hold Repeat, right inner thumb)     NAV v1
+     *
+     *   Cut   Undo  Copy  Paste Save    ||   PgUp     Home    ↑     End    Bspc
+     *   Alt   Ctrl  Gui   Shift Tab     ||   PgDn      ←      ↓      →     Del
+     *   Win   Find  ⇤Tab  Tab⇥  ⇧Tab    ||   Reverse  ←word  word→  ^Bspc  ^Del
+     *
+     *   extra cols and the other five thumbs: transparent
+     *
+     * - Copy and Paste are Ctrl+Insert and Shift+Insert.
+     * - ⇤Tab and Tab⇥ are Ctrl+Shift+Tab and Ctrl+Tab.
+     * - Win is the window switcher: Alt down, Tab, and the Alt stays down
+     *   until Nav is let go. Tab steps on and ⇧Tab steps back meanwhile.
+     * - Reverse sends the opposite of the last movement, for nine pairs only.
+     * - The right inner thumb is the key holding this layer, so its entry
+     *   here is only ever reached from QWERTY, whose Nav keys are elsewhere:
+     *   there it stays Alt Repeat, as it was, instead of exposing Sym.
      */
     [_NAV] = LAYOUT_split_3x5_3_ex2(
-        UNDO,    CUT,     COPY,    PASTE,   SAVE,    _______,     _______, KC_PGUP, KC_HOME, KC_UP,   KC_END,  KC_DEL,
-        KC_LALT, KC_LCTL, KC_LGUI,  KC_LSFT, KC_TAB,  _______,     _______, KC_PGDN, KC_LEFT, KC_DOWN, KC_RGHT, KC_BSPC,
-        FIND,    S_TAB,   PREVT,   NEXTT,   ALT_TAB,                         KC_INS,  WORD_L,  WORD_R,  C_BSPC,  C_DEL,
+        CUT,     UNDO,    COPY,    PASTE,   SAVE,    _______,     _______, KC_PGUP, KC_HOME, KC_UP,   KC_END,  KC_BSPC,
+        KC_LALT, KC_LCTL, KC_LGUI, KC_LSFT, KC_TAB,  _______,     _______, KC_PGDN, KC_LEFT, KC_DOWN, KC_RGHT, KC_DEL,
+        NAV_WIN, FIND,    PREVT,   NEXTT,   S_TAB,                         NAV_REV, WORD_L,  WORD_R,  C_BSPC,  C_DEL,
                                     _______, _______, _______,   QK_AREP, _______, _______
     ),
 

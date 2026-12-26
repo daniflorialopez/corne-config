@@ -332,3 +332,27 @@ b Period+E Magic	bx
 b T+K Arcane	bq
 b a E+O Magic	bav
 b v J+G Magic	bvz
+
+# NAV v1. Entering Nav cancels whatever the adaptive keys had pending: a
+# replacement, each continuation, an accent cycle. The Nav layer itself -- its
+# keys, Reverse Repeat, the window switcher -- is tested in tests/qmk, where
+# there are layers; here the thumb is only held and let go.
+l More Hold(NAV) More	lf
+l Magic Hold(NAV) Magic	ls
+l Magic Hold(NAV) More	ls
+k Magic Hold(NAV) Magic	q
+T+K Hold(NAV) More	q
+n Magic Hold(NAV) Magic	ng
+n More Hold(NAV) More	ns
+i Magic Hold(NAV) Magic	is
+g Magic Hold(NAV) Magic	gh
+p Magic Hold(NAV) More	ph
+t More Hold(NAV) More	ts
+d Arcane Hold(NAV) Magic	der
+a Hold(NAV) Magic	a
+v Hold(NAV) More	v
+a Arcane Hold(NAV) Arcane	á
+Shift+E Arcane Arcane Hold(NAV) Arcane	È
+Period Hold(NAV) Magic	.
+e Magic Hold(NAV) Repeat	ess
+Shift+A Magic Hold(NAV) Repeat	TT

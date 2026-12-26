@@ -381,14 +381,16 @@ const LAYERS = [
 
 { n:1, id:"nav", name:"Nav / Edit", how:"hold Repeat — right inner thumb",
   notes:[
-    "Arrows under the right home row, page and word motions flanking them. The left hand mirrors the home-row mods as plain modifiers, so you can hold Shift or Ctrl while navigating.",
-    "The right inner thumb becomes Alt-Repeat: it repeats the last key's complement rather than the key itself."
+    "Arrows under the right home row, page and word motions around them, deleting on the pinky column: Backspace above Delete, and the whole-word versions on the bottom row. The left home row is four plain modifiers — hold <code>T</code> to select with any movement, <code>C</code> to add Ctrl.",
+    "<code>Copy</code> and <code>Paste</code> are Ctrl+Insert and Shift+Insert, which also work in a terminal. <code>Win</code> presses Alt and taps Tab, and keeps Alt down until Nav is released: <code>Tab</code> steps on, <code>⇧Tab</code> steps back, any other key ends it first.",
+    "<code>Reverse</code> sends the opposite of the last movement, once per tap, for nine pairs: arrows, Home/End and word jumps with or without Ctrl, PgUp/PgDn, F3 / Shift+F3 and Ctrl+Tab / Ctrl+Shift+Tab. A selection is reversed as a selection. Repeat still goes the original way. After anything else it does nothing.",
+    "The right inner thumb is the key that holds this layer, so <code>AltRep</code> there is reached only from QWERTY, whose Nav keys are elsewhere."
   ],
   rows:[
-    ["Undo","Cut","Copy","Paste","Save",T,T,"PgUp","Home","↑","End","Del"],
-    ["Alt","Ctrl","Gui","Shift","Tab",T,T,"PgDn","←","↓","→","⌫|bspc"],
-    ["Find","⇧Tab","Prev|tab","Next|tab","Alt|tab","Ins","← word","word →","Ctrl|⌫","Ctrl|del"],
-    [T,T,T,"AltRep|adaptive|adapt",T,T]
+    ["Cut","Undo","Copy|ctrl ins","Paste|shift ins","Save",T,T,"PgUp","Home","↑","End","⌫|bspc"],
+    ["Alt","Ctrl","Gui","Shift","Tab",T,T,"PgDn","←","↓","→","Del"],
+    ["Win|switch|adapt","Find","Prev|tab","Next|tab","⇧Tab","Reverse|repeat|adapt","← word","word →","Ctrl|⌫","Ctrl|del"],
+    [T,T,T,"AltRep|qwerty|adapt",T,T]
   ]},
 
 { n:2, id:"sym", name:"Symbols", how:"hold Space — right middle thumb",

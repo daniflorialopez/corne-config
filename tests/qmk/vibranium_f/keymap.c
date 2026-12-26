@@ -41,6 +41,8 @@ static const struct {
     {"Space", SPC_SYM},    {"Repeat", REP_NAV},    {"Bspc", KC_BSPC},
     {"CapsWord", CW_TOGG}, {"Period", P_DOT_SLSH}, {"Comma", P_COMM_QUES},
     {"Apostrophe", P_QUOT_DQUO}, {"Esc", KC_ESC},  {"Enter", KC_ENT},
+    // The extra columns. "Sys" is the left one of the two.
+    {"Lang", LANG},        {"Tab", KC_TAB},        {"Sys", SYS},
 };
 
 uint16_t vib_keycode(const char *name) {
@@ -62,5 +64,36 @@ void vib_reset(void) {
     hd_repeat_mods        = 0;
     hd_repeat_seq         = NULL;
     hd_repeat_seq_shifted = false;
+    hd_rev_ok             = false;
+    hd_switching          = false;
+    set_last_keycode(KC_NO);  // QMK's own history, which Alt Repeat reads
     caps_word_off();
+    if (get_highest_layer(default_layer_state) != _BASE) {
+        default_layer_set((layer_state_t)1 << _BASE);
+    }
+}
+
+// The layers by the names the tests use.
+static int8_t vib_layer(const char *name) {
+    static const struct {
+        const char *name;
+        uint8_t     layer;
+    } layers[] = {
+        {"BASE", _BASE}, {"QWERTY", _QWERTY}, {"NAV", _NAV}, {"SYM", _SYM}, {"NUM", _NUM}, {"LANG", _LANG}, {"SYS", _SYS}, {"MOUSE", _MOUSE},
+    };
+    for (uint8_t i = 0; i < ARRAY_SIZE(layers); i++) {
+        if (strcmp(name, layers[i].name) == 0) {
+            return layers[i].layer;
+        }
+    }
+    return -1;
+}
+
+// What Sys -> QWERTY does, without the write to EEPROM.
+void vib_default_layer(const char *name) {
+    default_layer_set((layer_state_t)1 << vib_layer(name));
+}
+
+bool vib_layer_on(const char *name) {
+    return layer_state_is(vib_layer(name));
 }

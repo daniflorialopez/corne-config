@@ -89,9 +89,13 @@ void    set_oneshot_mods(uint8_t mods);
 void    clear_oneshot_mods(void);
 void    send_keyboard_report(void);
 
+void    add_weak_mods(uint8_t mods);
+void    del_weak_mods(uint8_t mods);
+
 // quantum/action.h
 void tap_code(uint8_t code);
 void tap_code16(uint16_t code);
+void unregister_code(uint8_t code);
 
 typedef enum { ONESHOT_PRESSED = 0b01, ONESHOT_OTHER_KEY_PRESSED = 0b10 } oneshot_fullfillment_t;
 void clear_oneshot_layer_state(oneshot_fullfillment_t state);
@@ -99,6 +103,15 @@ void clear_oneshot_layer_state(oneshot_fullfillment_t state);
 // quantum/caps_word.h
 bool is_caps_word_on(void);
 void caps_word_off(void);
+
+// quantum/action_layer.h and quantum/repeat_key.h. Only so that the _NAV code
+// of keymap.c -- the window switcher and Reverse Repeat -- still compiles
+// here. The simulator has no layers and no commands: it never presses a _NAV
+// key, so none of this is reached. tests/qmk is where _NAV is tested.
+typedef uint16_t layer_state_t;
+bool   layer_state_cmp(layer_state_t state, uint8_t layer);
+int8_t get_repeat_key_count(void);
+void   set_last_keycode(uint16_t keycode);
 
 // quantum/action_tapping.h. Only so that keymap.c still compiles here with
 // HD_FLOW_TAP_AFTER_ADAPTIVE switched on; nothing in the simulator resolves a

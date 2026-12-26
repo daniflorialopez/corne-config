@@ -13,7 +13,7 @@ Getting the result onto the keyboard is under [Flashing](#flashing).
 **Open `layers.html` for a drawn diagram of all eight layers.** It is a single
 self-contained file — no CDN, no fonts, no build step — so it works offline and
 can be sent to anyone. The ASCII art in this file and in `keymap.c` covers only
-the two layers worth memorising.
+the three layers worth memorising: Base, Nav and Symbols.
 
 ## The constraint
 
@@ -50,7 +50,7 @@ position, so a high default layer shadows every layer beneath it — putting
 |---|---|---|
 | `_BASE` | default | Vibranium-f typing layer |
 | `_QWERTY` | Sys → QWERTY (persistent) | Rescue layer for guests and scancode-reading software |
-| `_NAV` | hold Repeat, right inner thumb | Arrows, editing, tab and window motion |
+| `_NAV` | hold Repeat, right inner thumb | Arrows, editing, clipboard, tab and window switching, Reverse Repeat |
 | `_SYM` | hold Space, right middle thumb | Symbols and programming punctuation |
 | `_NUM` | hold R (left inner thumb) **or** hold O | Numbers and F1–F15 |
 | `_LANG` | tap Lang, left extra column top | One-shot Compose layer; explicit fallback to Arcane |
@@ -354,9 +354,7 @@ python3 gen-layers.py    # redraw layers.html
 #define REP_NAV LT(_NAV, KC_F24)
 ```
 
-Tap repeats, hold opens `_NAV`. `_NAV` also carries `QK_AREP` (alt-repeat) on the
-right inner thumb, which repeats the last key's complement rather than the key
-itself.
+Tap repeats, hold opens `_NAV`.
 
 Repeat copies **the last character that reached the host, in the case it had**.
 After a key you pressed, that is the key with the mods held at the time. After
@@ -364,6 +362,11 @@ an adaptive rule it is the rule's last letter — `t` Arcane Repeat is `tschh`,
 `Shift+A` Magic Repeat is `TT`. After a Compose character it is that character:
 `c` Arcane Repeat is `çç`. Repeat closes the adaptive context like any other
 key.
+
+It repeats commands the same way: a movement with the Shift or Ctrl that was
+held with it, so a selection made on Nav is extended by Repeat after everything
+has been let go. `F3` is the one function key it remembers, so that find-next
+on `_NUM` can be repeated and reversed from outside `_NUM`.
 
 Repeat is a private implementation (`hd_do_repeat`), not QMK's built-in, because
 calling `tap_code16(QK_REP)` from a custom dual-role key does not reliably work.
@@ -373,6 +376,117 @@ QMK: letting it through registered `KC_F24` and never released it.
 
 **Priority:** Nav quality beats perfect ultra-fast Repeat edge cases. Do not make
 Nav worse to fix a rare Repeat timing issue.
+
+### The Nav layer
+
+Each cell is what the key does while the Repeat thumb is held; the keys are in
+the same places as on the base layer diagram above.
+
+```text
+  Cut   Undo  Copy  Paste Save    ||   PgUp     Home    ↑     End    Bspc
+  Alt   Ctrl  Gui   Shift Tab     ||   PgDn      ←      ↓      →     Del
+  Win   Find  ⇤Tab  Tab⇥  ⇧Tab    ||   Reverse  ←word  word→  ^Bspc  ^Del
+
+  extra cols and the other five thumbs: transparent
+```
+
+This is NAV design v1 of 23 December 2026, and it moved things that had been in
+the fingers for a while: **Nav+X now cuts** and Undo is on Nav+W; **Backspace is
+above Delete**, where it used to be below; Find, Shift+Tab and the window
+switcher changed keys; bare Insert is gone.
+
+| Keys | Send |
+|---|---|
+| `X` `W` `J` `P` | Ctrl+X, Ctrl+Z, Ctrl+S, Ctrl+F |
+| `M` `G` | Ctrl+Insert and Shift+Insert — copy and paste that also work in a terminal, and what the NixOS Super+C / Super+V remaps send. Ctrl+C and Ctrl+V are still the home-row Ctrl with `c` or `v` on the base layer. |
+| `S` `C` `N` `T` | Alt, Ctrl, Gui, Shift as plain modifiers. `T` with any movement selects; `C` adds Ctrl to the arrows, Home and End; `N` with the arrows is left to Hyprland; `T`+`W` is Ctrl+Shift+Z. |
+| `K` `V` | Tab and Shift+Tab |
+| `D` `L` | Ctrl+Tab and Ctrl+Shift+Tab |
+| `U` `O` | Ctrl+← and Ctrl+→ |
+| `'"` `H` | Backspace and Delete, with Ctrl+Backspace on `Y` and Ctrl+Delete on `B` below them |
+| `F` | the window switcher, below |
+| More | Reverse Repeat, below |
+
+To correct something: Nav+`U` back a word, let go, tap Repeat for each further
+word, then the Nav arrows to fine-tune. With Nav released the Backspace thumb is
+where it always is; `'"` is the Backspace for when Nav stays down.
+
+### Window switching
+
+Nav+`F` presses Alt and taps Tab, so the first tap already moves to the next
+window, and **Alt then stays down for as long as Nav does.** `K` steps forward
+and `V` steps back — they are Tab and Shift+Tab anyway — and `F` again steps
+forward too. Releasing Nav releases the Alt, which is what commits the choice.
+There is no timeout.
+
+Any other key ends it first: the Alt is released, then that key does what it
+does, so Nav+`F` then `P` is a window switch followed by a clean Ctrl+F. A
+modifier counts as another key, which is why Ctrl then `K` straight after a
+switch is Ctrl+Tab and never Ctrl+Alt+Tab. Stepping back is `V`, not Shift+`K`.
+
+The switcher's Alt is a *weak* modifier, which QMK keeps apart from the
+modifiers of held keys. An Alt you are holding yourself is therefore never
+released by the switcher ending — and Nav+`F` then `P` with Alt held arrives as
+Alt+Ctrl+F, because that Alt is yours. QMK also clears weak modifiers on every
+key press, so `pre_process_record_user()` puts the Alt back for a step and ends
+the switcher for anything else, at the moment the key goes down.
+
+Switcher presses are kept out of what Repeat remembers. After a switch, Repeat
+still replays the command from *before* it, in the new window.
+
+### Reverse Repeat
+
+Nav+More sends the opposite of the last command, once per tap. It knows nine
+pairs and nothing else:
+
+| Pair, either direction | Shift |
+|---|---|
+| ← / →, ↑ / ↓ | kept |
+| Ctrl+← / Ctrl+→, Ctrl+↑ / Ctrl+↓ | kept |
+| Home / End, Ctrl+Home / Ctrl+End, PgUp / PgDn | kept |
+| F3 / Shift+F3, Ctrl+Tab / Ctrl+Shift+Tab | toggled |
+
+- **It reverses a command, not a position.** Nav+`U`, Repeat, Nav+More, More,
+  Repeat is word left, left, right, right, left: reversing twice goes on in the
+  reverse direction, and Repeat still goes the original way. A fresh movement
+  sets a new direction.
+- **A selection is reversed as a selection.** The Shift is remembered with the
+  command, so Nav+`T`+`O`, release `T`, More is Ctrl+Shift+→ then Ctrl+Shift+←.
+- **A shortcut key and held modifiers are the same command.** `U` and `C`+`A`
+  are both Ctrl+←; `L`, `T`+`D`, `C`+`V` and `C`+`T`+`K` are all
+  Ctrl+Shift+Tab.
+- **Anything else in between cancels it.** After Tab, Shift+Tab, a window
+  switch, a Super chord, text, a chord, an edit, a clipboard command or any
+  other key, More does nothing; it never reaches back to an older movement and
+  never makes up an opposite for the key in between. Modifiers and layer holds
+  are not "anything else": the direction survives releasing Shift, leaving and
+  re-entering Nav, and leaving `_NUM` after F3.
+- **A held modifier that is not part of the reverse chord blocks it.** More
+  then sends nothing and leaves the modifier alone; release it and More works.
+  This includes the Shift of a Shift+F3 or Ctrl+Shift+Tab you have just made:
+  their reverses are F3 and Ctrl+Tab, with no Shift.
+- With `_NUM` still held, More is the `.` of the number pad, because `_NUM`
+  lies above `_NAV`. Release it first.
+
+Reverse has no history of its own. It reads what Repeat would replay
+(`hd_repeat_last` and its mods) and never writes to it, so the two cannot
+disagree about the command. One flag, `hd_rev_ok`, says whether that memory may
+be reversed: it opens on one of the nine and closes at any other press that is
+not a modifier, a layer hold, Repeat or Reverse itself. The flag is needed
+because Repeat skips keys it has no use for (Esc, Enter, the other F-keys) and
+would otherwise let Reverse reach past them.
+
+### Nav from QWERTY
+
+QWERTY opens `_NAV` from two keys of its own, so there the right inner thumb of
+`_NAV` is a free key. It stays `QK_AREP`, QMK's Alt Repeat, as it was — left
+transparent it would be QWERTY's Sym. From the base layer that thumb is the key
+holding Nav and cannot be pressed.
+
+Alt Repeat is not Reverse Repeat. It keeps QMK's own history and QMK's generic
+alternates (Delete gives Backspace), which Reverse deliberately does not have.
+The two are kept apart: what Alt Repeat sends is not a command Reverse will
+reverse, and a window switch leaves Alt Repeat nothing to alternate.
 
 ## Timing
 
@@ -552,7 +666,7 @@ modifier left down at the end fails the case whatever the text says.
 | `cases/brief-boundaries.tsv` | the boundary cases its route checker generates |
 | `cases/brief-routes.tsv` | the 108 review routes of the v20.2 handoff |
 | `cases/brief-decisions.tsv` | the twelve extra rows of the v20.4 decisions note |
-| `cases/firmware.tsv` | hand-written: stale context, commands, holds, the accent cycle, the code rules |
+| `cases/firmware.tsv` | hand-written: stale context, commands, holds, the accent cycle, the code rules, Nav cancelling what was pending |
 | `cases/corrections.tsv` | six rows of that material that were wrong: old expectation, corrected one, source |
 
 The four `brief-*` files are the review material as written, repeats included,
@@ -577,6 +691,23 @@ to `T+K` when Magic arrives before the chord is released, does a misread
 home-row hold rewrite the letter before it. Tests that pin down behaviour that
 is *not wanted* — a misread hold, a dropped chord — say so in a comment, so a
 change shows up as a failing test.
+
+| File | What it holds |
+|---|---|
+| `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
+| `test_events.cpp` | the base layer and the adaptive keys |
+| `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
+
+The Nav layer is tested here and only here — the simulator has no layers and no
+commands. `test_nav.cpp` checks what reaches the host as key presses with
+their modifiers (`Ctrl+Left Ctrl+Right`) and, where the order of presses and
+releases is the point, as the complete list of reports
+(`Alt | Alt+Tab | Alt | -`). It has the nine check rows of the NAV design note,
+every reverse pair in both directions with and without Shift, the held-modifier
+conflicts, every kind of action that cancels a reversal, the switcher's Alt
+through steps, interruptions and a separately held Alt, and the adaptive keys
+being cancelled by Nav. It does not know what any host application does with a
+chord.
 
 ### The Compose table — `tests/check-compose.py`
 
@@ -662,7 +793,16 @@ Things that are true right now and might not be intended:
 
 - `SEL_WORD`, `SEL_LINE` and `KILL_LINE` are implemented in
   `process_record_user` but are not on any layer, so they are unreachable.
-  `REDO`, `ALT_STAB` and `SELW_L` are defined but unused.
+  `REDO`, `ALT_TAB`, `ALT_STAB` and `SELW_L` are defined but unused; `ALT_TAB`
+  left the Nav layer when the window switcher took its place.
+- `get_alt_repeat_key_keycode_user` maps a held Ctrl or Alt with Tab, and a
+  held Ctrl with Z, to their opposites. Only the Alt Repeat of the QWERTY route
+  ever reaches it, because from the base layer the Nav thumb cannot be pressed.
+- Straight after the Nav thumb goes down, before QMK has decided it is a hold,
+  `T` and `K` pressed together are still the `T+K` chord and give `q`, not
+  Shift+Tab. This is older than the current Nav layout. One key tapped first,
+  or 250 ms, resolves the hold; `V` is Shift+Tab without the chord.
+  `tests/qmk` pins it.
 - The plain `q` on `_SYM` (hold Space) is the one `q` that no longer takes
   Magic for `qu`. The brief limits the suffixes to the two text routes, and
   both have them: `k` + Magic and the `T+K` chord in either order give `q`,

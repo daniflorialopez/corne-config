@@ -49,8 +49,10 @@ LAYER_META = {
     '_NAV': dict(
         id='nav', name='Nav / Edit', how='hold Repeat — right inner thumb',
         notes=[
-            "Arrows under the right home row, page and word motions flanking them. The left hand mirrors the home-row mods as plain modifiers, so you can hold Shift or Ctrl while navigating.",
-            "The right inner thumb becomes Alt-Repeat: it repeats the last key's complement rather than the key itself.",
+            "Arrows under the right home row, page and word motions around them, deleting on the pinky column: Backspace above Delete, and the whole-word versions on the bottom row. The left home row is four plain modifiers — hold <code>T</code> to select with any movement, <code>C</code> to add Ctrl.",
+            "<code>Copy</code> and <code>Paste</code> are Ctrl+Insert and Shift+Insert, which also work in a terminal. <code>Win</code> presses Alt and taps Tab, and keeps Alt down until Nav is released: <code>Tab</code> steps on, <code>⇧Tab</code> steps back, any other key ends it first.",
+            "<code>Reverse</code> sends the opposite of the last movement, once per tap, for nine pairs: arrows, Home/End and word jumps with or without Ctrl, PgUp/PgDn, F3 / Shift+F3 and Ctrl+Tab / Ctrl+Shift+Tab. A selection is reversed as a selection. Repeat still goes the original way. After anything else it does nothing.",
+            "The right inner thumb is the key that holds this layer, so <code>AltRep</code> there is reached only from QWERTY, whose Nav keys are elsewhere.",
         ]),
     '_SYM': dict(
         id='sym', name='Symbols', how='hold Space — right middle thumb',
@@ -115,7 +117,8 @@ LABELS = {
 
     'HD_MAGIC': 'Magic|adaptive|adapt', 'HD_MORE': 'More|adaptive|adapt',
     'HD_ARCANE': 'Arcane|adaptive|adapt',
-    'REP_NAV': 'Repeat|nav|adapt', 'QK_AREP': 'AltRep|adaptive|adapt',
+    'REP_NAV': 'Repeat|nav|adapt', 'QK_AREP': 'AltRep|qwerty|adapt',
+    'NAV_REV': 'Reverse|repeat|adapt', 'NAV_WIN': 'Win|switch|adapt',
     'SPC_SYM': 'Space|sym|layer', 'R_NUM': 'R|num|layer', 'O_NUM': 'O|num|layer',
     'LANG': 'Lang|osl|layer', 'SYS': 'Sys|hold|layer',
     'NAV': 'Nav|hold|layer', 'SYM': 'Sym|hold|layer',
@@ -135,7 +138,7 @@ LABELS = {
     'KC_UP': '↑', 'KC_DOWN': '↓', 'KC_LEFT': '←', 'KC_RGHT': '→',
     'KC_PGUP': 'PgUp', 'KC_PGDN': 'PgDn', 'KC_HOME': 'Home', 'KC_END': 'End',
 
-    'UNDO': 'Undo', 'CUT': 'Cut', 'COPY': 'Copy', 'PASTE': 'Paste',
+    'UNDO': 'Undo', 'CUT': 'Cut', 'COPY': 'Copy|ctrl ins', 'PASTE': 'Paste|shift ins',
     'SAVE': 'Save', 'FIND': 'Find', 'S_TAB': '⇧Tab',
     'PREVT': 'Prev|tab', 'NEXTT': 'Next|tab', 'ALT_TAB': 'Alt|tab',
     'WORD_L': '← word', 'WORD_R': 'word →', 'C_BSPC': 'Ctrl|⌫', 'C_DEL': 'Ctrl|del',
