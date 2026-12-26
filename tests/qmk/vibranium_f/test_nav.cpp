@@ -1,5 +1,7 @@
 // Event-level tests for the Nav layer (NAV design v1): the layout, Reverse
-// Repeat on NAV + More, and the window switcher on NAV + F.
+// Repeat on NAV + More, and the window switcher on NAV + F. The last section
+// but one is the NAV v1 review: starting the switcher clears Repeat and
+// Reverse Repeat.
 //
 // Like test_events.cpp these drive the matrix -- this position goes down at
 // this millisecond -- through QMK's own tap-hold, combo and layer code, with
@@ -18,6 +20,7 @@
 #include "events.hpp"
 
 #include <sstream>
+#include <tuple>
 
 namespace {
 
@@ -787,16 +790,8 @@ TEST_F(Nav, a_shift_held_before_f_is_passed_through) {
     EXPECT_EQ(reports(), "Shift | Shift+Alt | Shift+Alt+Tab | Shift+Alt | Alt | -") << trace();
 }
 
-// Out of Repeat's history: Repeat after a switch replays the command from
-// before it, and the switch has left nothing to reverse.
-TEST_F(Nav, the_switcher_stays_out_of_repeats_history_and_closes_reverse) {
-    nav({"u", "f", "k", "v"});
-    forget();
-    repeat();
-    nav({"More"});
-
-    EXPECT_EQ(chords(), "Ctrl+Left") << trace();
-}
+// What Repeat and Reverse do after a switch has a section of its own further
+// down: "starting the switcher clears Repeat and Reverse Repeat".
 
 TEST_F(Nav, switcher_steps_are_not_remembered_as_tab) {
     nav({"f", "k"});
@@ -1074,6 +1069,567 @@ TEST_F(Nav, with_num_still_held_the_more_position_is_the_num_layers_period) {
 
     EXPECT_EQ(chords(), "F3 .") << trace();
     EXPECT_EQ(text(), ".") << trace();
+}
+
+// ---------------------------------------------------------------------------
+// Review decision 4: starting the switcher clears Repeat and Reverse Repeat
+// ---------------------------------------------------------------------------
+// NAV + F takes the user to another window, and whatever Repeat held was meant
+// for the window they left. So the first F blanks it: the remembered key and
+// its modifiers, the remembered Compose character, QMK's own last key (which
+// the Alt Repeat of the QWERTY route reads) and the direction Reverse would
+// turn round. Both stay silent until a new command is pressed.
+//
+// The six rows of the review note are row1_ to row6_ below. Each runs four
+// ways: the thumb still undecided or already a hold when the first key goes
+// down, and the Repeat tap 1 ms or two seconds after Nav is let go.
+
+struct Timing {
+    const char *name;
+    unsigned    settle_ms;  // thumb down this long before the first key: 30 leaves QMK undecided, 300 is a hold
+    unsigned    gap_ms;     // from letting go of Nav to whatever the test does next
+};
+
+void PrintTo(const Timing &timing, std::ostream *os) {
+    *os << timing.name;
+}
+
+const Timing timings[] = {
+    {"thumb_undecided_then_at_once", 30, 1},
+    {"thumb_undecided_then_later", 30, 2000},
+    {"thumb_held_then_at_once", 300, 1},
+    {"thumb_held_then_later", 300, 2000},
+};
+
+class NavSwitch : public Nav {
+   public:
+    // NAV[...] with both ends of the hold timed.
+    void nav_for(const Timing &t, std::initializer_list<const char *> specs) {
+        down("Repeat", t.settle_ms);
+        for (const char *spec : specs) {
+            press(spec);
+        }
+        up("Repeat", t.gap_ms);
+    }
+
+    // Repeat, Reverse twice, and Repeat again: not one report from any of them.
+    void expect_both_silent() {
+        forget();
+        repeat();
+        EXPECT_EQ(reports(), "") << "Repeat replayed something from before the switch\n" << trace();
+        forget();
+        nav({"More", "More"});
+        EXPECT_EQ(reports(), "") << "Reverse Repeat turned something from before the switch round\n" << trace();
+        forget();
+        repeat();
+        EXPECT_EQ(reports(), "") << "Repeat replayed something from before the switch, after Reverse\n" << trace();
+    }
+};
+
+class NavSwitchTimed : public NavSwitch, public testing::WithParamInterface<Timing> {};
+
+std::string timing_name(const testing::TestParamInfo<Timing> &info) {
+    return info.param.name;
+}
+
+// ---- Row 1: NAV[H F] . Repeat, and every other command of the layer ---------
+
+struct Command {
+    const char *name;
+    const char *how;        // pressed inside NAV[...] before F
+    const char *sends;      // what it sends, once
+    const char *violation;  // a deliberate command Backspace, or ""
+};
+
+void PrintTo(const Command &command, std::ostream *os) {
+    *os << command.name;
+}
+
+const Command commands[] = {
+    // Named in the review note: H, and B, X and G in its place.
+    {"delete", "h", "Del", ""},
+    {"ctrl_delete", "b", "Ctrl+Del", ""},
+    {"cut", "x", "Ctrl+X", ""},
+    {"paste", "g", "Shift+Ins", ""},
+    // The rest of what Repeat remembers on Nav.
+    {"backspace", "Apostrophe", "Bspc", "Backspace past the start of the text"},
+    {"ctrl_backspace", "y", "Ctrl+Bspc", "Backspace sent with a modifier held"},
+    {"undo", "w", "Ctrl+Z", ""},
+    {"copy", "m", "Ctrl+Ins", ""},
+    {"save", "j", "Ctrl+S", ""},
+    {"find", "p", "Ctrl+F", ""},
+    {"left", "a", "Left", ""},
+    {"word_left", "u", "Ctrl+Left", ""},
+    {"page_down", "Magic", "PgDn", ""},
+    {"next_tab", "d", "Ctrl+Tab", ""},
+    {"plain_tab", "k", "Tab", ""},
+    {"shift_tab", "v", "Shift+Tab", ""},
+    {"a_selection", "t+o", "Ctrl+Shift+Right", ""},
+    {"a_manual_alt_tab", "s+k", "Alt+Tab", ""},
+};
+
+class NavSwitchCommand : public NavSwitch, public testing::WithParamInterface<std::tuple<Command, Timing>> {};
+
+TEST_P(NavSwitchCommand, row1_a_command_before_f_is_sent_once_and_never_replayed) {
+    const Command &c = std::get<0>(GetParam());
+    const Timing  &t = std::get<1>(GetParam());
+
+    nav_for(t, {c.how, "f"});
+
+    EXPECT_EQ(chords(), std::string(c.sends) + " Alt+Tab") << trace();
+    EXPECT_EQ(stream.back(), "-") << trace();
+    expect_both_silent();
+    if (c.violation[0] != '\0') {
+        expect_violation(c.violation);
+    }
+}
+
+std::string command_name(const testing::TestParamInfo<std::tuple<Command, Timing>> &info) {
+    return std::string(std::get<0>(info.param).name) + "__" + std::get<1>(info.param).name;
+}
+
+INSTANTIATE_TEST_SUITE_P(Before, NavSwitchCommand, testing::Combine(testing::ValuesIn(commands), testing::ValuesIn(timings)), command_name);
+
+// F3 lives on NUM, so it is not in the table: NUM[M] . NAV[F] . Repeat.
+TEST_P(NavSwitchTimed, row1_f3_before_f_is_not_replayed_or_reversed) {
+    num({"m"});
+    nav_for(GetParam(), {"f"});
+
+    EXPECT_EQ(chords(), "F3 Alt+Tab") << trace();
+    expect_both_silent();
+}
+
+// ---- Row 2: NAV[U F K V] . NAV[More] . Repeat --------------------------------
+
+TEST_P(NavSwitchTimed, row2_neither_direction_replays_the_movement_or_a_step) {
+    nav_for(GetParam(), {"u", "f", "k", "v"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Alt+Tab Alt+Tab Shift+Alt+Tab") << trace();
+    EXPECT_EQ(stream.back(), "-") << trace();
+
+    forget();
+    nav({"More"});
+    EXPECT_EQ(reports(), "") << "Reverse Repeat turned something from before the switch round\n" << trace();
+    forget();
+    repeat();
+    EXPECT_EQ(reports(), "") << "Repeat replayed something from before the switch\n" << trace();
+}
+
+TEST_P(NavSwitchTimed, row2_the_same_with_repeat_first) {
+    nav_for(GetParam(), {"u", "f", "k", "v"});
+
+    expect_both_silent();
+}
+
+// ---- Row 3: BASE E Magic . NAV[F] . Repeat -----------------------------------
+// And the other things typing leaves in Repeat's memory: a letter, a letter
+// an adaptive key typed with a continuation still pending, a Compose
+// character, and the output of a punctuation key.
+
+struct Typed {
+    const char              *name;
+    std::vector<const char *> keys;
+    const char              *text;
+};
+
+void PrintTo(const Typed &typed, std::ostream *os) {
+    *os << typed.name;
+}
+
+const Typed typed_before[] = {
+    {"e_magic", {"e", "Magic"}, "es"},  // the row itself
+    {"a_plain_letter", {"b"}, "b"},
+    {"l_more_with_a_continuation_pending", {"l", "More"}, "lf"},
+    {"k_magic_a_q_waiting_for_its_u", {"k", "Magic"}, "q"},
+    {"a_arcane_an_accent_cycle", {"a", "Arcane"}, "á"},
+    {"c_arcane_a_compose_character", {"c", "Arcane"}, "ç"},
+    {"a_period", {"Period"}, "."},
+    {"a_chorded_letter", {"CHORD"}, "v"},
+};
+
+class NavSwitchTyped : public NavSwitch, public testing::WithParamInterface<std::tuple<Typed, Timing>> {};
+
+TEST_P(NavSwitchTyped, row3_what_was_typed_is_not_typed_again_in_the_new_window) {
+    const Typed  &c = std::get<0>(GetParam());
+    const Timing &t = std::get<1>(GetParam());
+
+    for (const char *name : c.keys) {
+        if (std::string(name) == "CHORD") {
+            chord("e", "o");
+        } else {
+            tap(name);
+        }
+    }
+    nav_for(t, {"f"});
+
+    EXPECT_EQ(text(), c.text) << trace();
+    expect_both_silent();
+    EXPECT_EQ(text(), c.text) << trace();
+
+    // The adaptive keys have nothing left to act on either.
+    forget();
+    type({"Magic", "More", "Arcane"});
+    EXPECT_EQ(reports(), "") << trace();
+    EXPECT_EQ(text(), c.text) << trace();
+}
+
+std::string typed_name(const testing::TestParamInfo<std::tuple<Typed, Timing>> &info) {
+    return std::string(std::get<0>(info.param).name) + "__" + std::get<1>(info.param).name;
+}
+
+INSTANTIATE_TEST_SUITE_P(Before, NavSwitchTyped, testing::Combine(testing::ValuesIn(typed_before), testing::ValuesIn(timings)), typed_name);
+
+// ---- Row 4: NAV[F O] . Repeat . NAV[More] ------------------------------------
+// The unrelated key ends the switcher and then works at once: the switcher's
+// Alt is up, in a report of its own, before the Ctrl of word-right goes down.
+// It is a fresh command, so Repeat and Reverse have a target again.
+
+TEST_P(NavSwitchTimed, row4_a_movement_after_f_is_sent_without_alt_then_repeated_and_reversed) {
+    nav_for(GetParam(), {"f", "o"});
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | - | Ctrl | Ctrl+Right | Ctrl | -") << trace();
+
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Alt+Tab Ctrl+Right Ctrl+Right Ctrl+Left") << trace();
+    EXPECT_EQ(stream.back(), "-") << trace();
+}
+
+// ---- Rows 5 and 6: no switcher, nothing changes ------------------------------
+
+TEST_P(NavSwitchTimed, row5_without_the_switcher_word_left_repeats_and_reverses_as_before) {
+    nav_for(GetParam(), {"u"});
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Ctrl+Left Ctrl+Right") << trace();
+}
+
+TEST_P(NavSwitchTimed, row6_without_the_switcher_next_tab_repeats_and_reverses_as_before) {
+    nav_for(GetParam(), {"d"});
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Tab Ctrl+Tab Ctrl+Shift+Tab") << trace();
+}
+
+INSTANTIATE_TEST_SUITE_P(Timing, NavSwitchTimed, testing::ValuesIn(timings), timing_name);
+
+// ---- Nav released before a step key that is still down -----------------------
+// Repeat is tapped twice: while the step key is still held, and again after
+// its late release. Neither the release nor the tap brings anything back.
+
+struct HeldStep {
+    const char *name;
+    const char *key;    // "f", or a step pressed after F
+    const char *steps;  // what the host has seen of the switcher by then
+};
+
+void PrintTo(const HeldStep &held, std::ostream *os) {
+    *os << held.name;
+}
+
+const HeldStep held_steps[] = {
+    {"f_itself", "f", "Alt+Tab"},
+    {"k", "k", "Alt+Tab Alt+Tab"},
+    {"v", "v", "Alt+Tab Shift+Alt+Tab"},
+    {"the_extra_column_tab", "Tab", "Alt+Tab Alt+Tab"},
+};
+
+class NavSwitchHeld : public NavSwitch, public testing::WithParamInterface<std::tuple<HeldStep, Timing>> {};
+
+TEST_P(NavSwitchHeld, nav_released_before_a_held_step_key_restores_nothing) {
+    const HeldStep &h = std::get<0>(GetParam());
+    const Timing   &t = std::get<1>(GetParam());
+
+    down("Repeat", t.settle_ms);
+    tap("u");
+    if (std::string(h.key) != "f") {
+        tap("f");
+    }
+    down(h.key, 30);
+    up("Repeat", t.gap_ms);  // Nav goes first
+    EXPECT_EQ(chords(), std::string("Ctrl+Left ") + h.steps) << trace();
+    EXPECT_FALSE(vib_layer_on("NAV"));
+
+    forget();
+    tap("Repeat");  // with the step key still down
+    EXPECT_EQ(chords(), "") << trace();
+    up(h.key, 30);  // the late release
+    EXPECT_EQ(chords(), "") << trace();
+    EXPECT_EQ(last_report(), "-") << trace();
+    expect_both_silent();
+}
+
+std::string held_name(const testing::TestParamInfo<std::tuple<HeldStep, Timing>> &info) {
+    return std::string(std::get<0>(info.param).name) + "__" + std::get<1>(info.param).name;
+}
+
+INSTANTIATE_TEST_SUITE_P(Step, NavSwitchHeld, testing::Combine(testing::ValuesIn(held_steps), testing::ValuesIn(timings)), held_name);
+
+// ---- Late releases and presses still waiting in QMK ---------------------------
+
+// The command's own key is still down when F starts the switcher. Its release
+// arrives after the clearing and puts nothing back.
+//
+// The reports are pinned as well, for what they show: a key that is still
+// held is held THROUGH the Alt going down. That is no second Delete for the
+// host -- chords() counts key presses and sees one -- and it matters only if
+// the key is held long enough to auto-repeat while the switcher is open.
+TEST_F(NavSwitch, a_command_key_still_down_when_f_goes_down_is_not_restored_by_its_release) {
+    down("Repeat", 300);
+    down("h", 30);  // Delete, held
+    down("f", 30);
+    up("h", 30);  // the late release
+    up("f", 30);
+    up("Repeat", 60);
+
+    EXPECT_EQ(chords(), "Del Alt+Tab") << trace();
+    EXPECT_EQ(reports(), "Del | Alt+Del | Alt+Del+Tab | Alt+Del | Alt | -") << trace();
+    expect_both_silent();
+}
+
+// The same with nothing decided yet: thumb, H and F all go down before QMK
+// knows the thumb is a hold. QMK then delivers them in the order they were
+// pressed, so Delete is remembered and cleared, not the other way round.
+TEST_F(NavSwitch, the_same_with_every_press_still_waiting_for_the_hold_to_be_decided) {
+    down("Repeat", 10);
+    down("h", 10);
+    down("f", 10);
+    up("h", 10);
+    up("f", 10);
+    up("Repeat", 60);
+
+    EXPECT_EQ(chords(), "Del Alt+Tab") << trace();
+    expect_both_silent();
+}
+
+// A home-row letter QMK has not decided yet when the thumb goes down: it comes
+// out as a letter, is remembered, and is cleared by the F that follows.
+TEST_F(NavSwitch, a_letter_still_undecided_when_nav_goes_down_is_cleared_as_well) {
+    down("n", 20);
+    down("Repeat", 20);
+    up("n", 20);
+    tap("f");
+    up("Repeat", 60);
+
+    EXPECT_EQ(text(), "n") << trace();
+    EXPECT_EQ(chords(), "N Alt+Tab") << trace();
+    expect_both_silent();
+    EXPECT_EQ(text(), "n") << trace();
+}
+
+// ---- Keys pressed over F before the thumb is decided -------------------------
+// The Alt is normally seen to when a key physically goes down. A key that goes
+// down while F is still waiting for QMK to decide the thumb passes that point
+// before there is a switcher; it must still find the Alt released.
+
+TEST_F(NavSwitch, a_shortcut_rolled_over_f_before_the_hold_is_decided_still_has_the_alt_released_first) {
+    down("Repeat", 10);
+    down("f", 10);
+    down("p", 10);
+    up("f", 10);
+    up("p", 10);
+    up("Repeat", 60);
+
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | - | Ctrl | Ctrl+F | Ctrl | -") << trace();
+}
+
+TEST_F(NavSwitch, a_movement_rolled_over_f_before_the_hold_is_decided_is_the_new_command) {
+    down("Repeat", 10);
+    down("f", 10);
+    down("o", 10);
+    up("f", 10);
+    up("o", 10);
+    up("Repeat", 60);
+
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | - | Ctrl | Ctrl+Right | Ctrl | -") << trace();
+
+    forget();
+    repeat();
+    nav({"More"});
+    EXPECT_EQ(chords(), "Ctrl+Right Ctrl+Left") << trace();
+}
+
+TEST_F(NavSwitch, a_step_rolled_over_f_before_the_hold_is_decided_is_a_step) {
+    down("Repeat", 10);
+    down("f", 10);
+    down("k", 10);
+    up("f", 10);
+    up("k", 10);
+    up("Repeat", 60);
+
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | Alt+Tab | Alt | -") << trace();
+    expect_both_silent();
+}
+
+TEST_F(NavSwitch, a_modifier_rolled_over_f_before_the_hold_is_decided_ends_the_switcher) {
+    down("Repeat", 10);
+    down("f", 10);
+    down("c", 10);  // Ctrl on Nav
+    up("f", 10);
+    tap("k");
+    up("c", 10);
+    up("Repeat", 60);
+
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | - | Ctrl | Ctrl+Tab | Ctrl | -") << trace();
+}
+
+// F is held, and K goes down just before the thumb's 250 ms run out. K is one
+// of the base layer's chord keys, so QMK's chord code is still holding it back
+// when the tapping term makes the thumb a hold and F starts the switcher; it
+// hands K over 55 ms later and then clears the weak mods behind it without a
+// report. The Alt must still be down when K is released.
+TEST_F(NavSwitch, a_step_handed_over_late_by_the_chord_code_does_not_cost_the_alt) {
+    down("Repeat", 100);
+    down("f", 120);  // held; the thumb is decided at 250 ms, 30 ms into K
+    down("k", 100);
+    EXPECT_EQ(last_report(), "Alt+Tab") << trace();
+    up("f", 30);
+    up("k", 30);
+    EXPECT_EQ(last_report(), "Alt") << trace();
+    tap("k");
+    up("Repeat", 60);
+
+    EXPECT_EQ(reports(), "Alt | Alt+Tab | Alt | Alt+Tab | Alt | Alt+Tab | Alt | -") << trace();
+}
+
+// ---- A fresh command gives both a target again -------------------------------
+
+TEST_F(NavSwitch, f3_after_the_switch_repeats_and_reverses) {
+    nav({"u", "f"});
+    num({"m"});
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Alt+Tab F3 F3 Shift+F3") << trace();
+}
+
+TEST_F(NavSwitch, ctrl_tab_after_the_switch_repeats_and_reverses) {
+    nav({"u", "f", "d"});
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Alt+Tab Ctrl+Tab Ctrl+Tab Ctrl+Shift+Tab") << trace();
+}
+
+TEST_F(NavSwitch, typing_after_the_switch_repeats_and_the_adaptive_keys_work) {
+    type({"b"});
+    nav({"f"});
+    type({"e", "Magic", "Repeat"});
+
+    EXPECT_EQ(text(), "bess") << trace();
+}
+
+// F is still down while O is tapped. O ends the switcher and is the new
+// command; the late release of F takes nothing away from it.
+TEST_F(NavSwitch, the_late_release_of_f_does_not_clear_the_new_command) {
+    down("Repeat", 300);
+    tap("u");
+    down("f", 30);
+    tap("o");
+    up("f", 30);
+    up("Repeat", 60);
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Alt+Tab Ctrl+Right Ctrl+Right Ctrl+Left") << trace();
+}
+
+// F starts a new switcher each time something else has ended the last one,
+// and clears again: the word-right between the two is gone as well.
+TEST_F(NavSwitch, f_after_a_fresh_command_starts_a_new_switcher_and_clears_again) {
+    nav({"f", "o", "f"});
+
+    EXPECT_EQ(chords(), "Alt+Tab Ctrl+Right Alt+Tab") << trace();
+    expect_both_silent();
+}
+
+// ---- Limited to NAV + F -------------------------------------------------------
+
+// A plain Nav hold, a Nav hold with a modifier tapped in it, and K and V
+// outside the switcher clear nothing.
+TEST_F(NavSwitch, a_plain_nav_hold_clears_nothing) {
+    nav({"u"});
+    down("Repeat", 300);
+    up("Repeat", 60);
+    settled_nav({"t"});
+    repeat();
+    nav({"More"});
+
+    EXPECT_EQ(chords(), "Ctrl+Left Ctrl+Left Ctrl+Right") << trace();
+}
+
+// Alt held by hand with K is an ordinary shortcut. It is remembered like any
+// other, so Repeat sends it again; it clears nothing and holds no Alt.
+TEST_F(NavSwitch, a_manual_alt_tab_is_an_ordinary_command_that_repeat_remembers) {
+    settled_nav({"s+k"});
+    EXPECT_EQ(stream.back(), "-") << trace();
+    repeat();
+
+    EXPECT_EQ(chords(), "Alt+Tab Alt+Tab") << trace();
+}
+
+TEST_F(NavSwitch, typing_and_a_plain_nav_hold_still_repeat_the_last_letter) {
+    type({"e", "Magic"});
+    down("Repeat", 300);
+    up("Repeat", 60);
+    repeat();
+
+    EXPECT_EQ(text(), "ess") << trace();
+}
+
+// ---- Held modifiers are left alone -------------------------------------------
+
+TEST_F(NavSwitch, a_shift_held_across_f_stays_held_and_nothing_is_replayed) {
+    down("Repeat", 300);
+    tap("u");
+    down("t", 30);
+    tap("f");
+    EXPECT_EQ(stream.back(), "Shift+Alt") << trace();
+    up("t", 30);
+    EXPECT_EQ(stream.back(), "Alt") << trace();
+    up("Repeat", 60);
+
+    EXPECT_EQ(chords(), "Ctrl+Left Shift+Alt+Tab") << trace();
+    expect_both_silent();
+}
+
+TEST_F(NavSwitch, an_alt_held_since_the_base_layer_stays_held_and_nothing_is_replayed) {
+    down("h", 300);  // H held: Alt
+    nav({"u", "f"});
+    EXPECT_EQ(stream.back(), "Alt") << trace();
+    forget();
+    repeat();
+    EXPECT_EQ(chords(), "") << trace();
+    EXPECT_EQ(last_report(), "Alt") << trace();  // still the user's own
+    up("h", 60);
+
+    expect_both_silent();
+}
+
+// ---- The QWERTY route ---------------------------------------------------------
+
+// Reverse and the legacy Alt Repeat of the thumb are both silent after a
+// switch, and so is Repeat once the base layer is back.
+TEST_F(NavQwerty, the_switcher_clears_reverse_alt_repeat_and_repeat_there_too) {
+    hold("Tab", 30, {"u", "f"});
+    EXPECT_EQ(chords(), "Ctrl+Left Alt+Tab") << trace();
+
+    forget();
+    hold("r", 30, {"More", "Repeat", "More"});
+    EXPECT_EQ(reports(), "") << trace();
+
+    vib_default_layer("BASE");
+    repeat();
+    EXPECT_EQ(reports(), "") << trace();
+}
+
+// A fresh movement after the switch is a target for both again.
+TEST_F(NavQwerty, a_movement_after_the_switch_is_reversed_and_alternated_again) {
+    hold("Tab", 30, {"a", "f", "i", "More", "Repeat"});
+
+    EXPECT_EQ(chords(), "Left Alt+Tab Right Left Left") << trace();
 }
 
 }  // namespace

@@ -486,6 +486,17 @@ static void hd_repeat_remember_seq(const hd_compose_seq_t *seq, bool shifted) {
     hd_repeat_seq_shifted = shifted;
 }
 
+// Nothing left to replay: both kinds of memory, the key and the Compose
+// character. Repeat is silent until a key is remembered again, and so is
+// Reverse Repeat, which reads the same memory. Only the window switcher calls
+// this.
+static void hd_repeat_forget(void) {
+    hd_repeat_last        = KC_NO;
+    hd_repeat_mods        = 0;
+    hd_repeat_seq         = NULL;
+    hd_repeat_seq_shifted = false;
+}
+
 static void hd_do_repeat(void) {
     if (hd_repeat_seq != NULL) {
         hd_compose_send(hd_repeat_seq, hd_repeat_seq_shifted);
@@ -1178,23 +1189,41 @@ static void hd_do_reverse(void) {
 //   - nothing that reads get_mods() -- Repeat's memory, the adaptive keys, the
 //     conflict check of Reverse -- ever sees it.
 //
-// The price: action_exec() clears the weak mods on every physical press
-// (quantum/action.c), before the key is processed and without sending a
-// report. pre_process_record_user() below is the first thing QMK calls after
-// that, for every press, so that is where the Alt is seen to:
+// The price: QMK clears the weak mods behind our back, without sending a
+// report -- action_exec() on every physical press (quantum/action.c), and the
+// chord code after every key it has held back and hands over late
+// (dump_key_buffer in process_combo.c). So the rule is kept from both ends.
 //
-//   - a step puts it straight back, and the host never sees it lifted;
+// pre_process_record_user() below is the first thing QMK calls for a key
+// event, at the moment it happens:
+//
+//   - a step, or the release of any key, puts the Alt straight back, and the
+//     host never sees it lifted;
 //   - every OTHER press ends the switcher, deliberately and with a report of
 //     its own, so the Alt is up before that key does anything -- even a
 //     tap-hold key that QMK will not resolve for another 250 ms.
 //
+// process_record_user() is where the key is acted on, which can be later: a
+// press made while QMK was still deciding whether the Nav thumb is a hold
+// waits in a queue, and went past the first stop before F had started
+// anything. So the same rule is applied there again: a step gets its Alt, any
+// other press ends the switcher before it is processed.
+//
 // A modifier is such a press: Ctrl then K is Ctrl+Tab, not Ctrl+Alt+Tab.
 //
-// Switcher presses stay out of both histories: Repeat's, because they return
-// before the tracking at the bottom of process_record_user, and QMK's own,
-// which only the Alt Repeat of the QWERTY route reads (remember_last_key_user).
-// The first one also closes hd_rev_ok and blanks QMK's last key: once the
-// window has changed there is nothing behind it to reverse.
+// Starting the switcher FORGETS the last command. What Repeat held was meant
+// for the window being left, and a stray tap of the thumb in the next one
+// would replay an edit or a paste there. So the first F blanks Repeat's
+// memory (key and Compose character), which leaves Reverse Repeat without a
+// target as well, closes hd_rev_ok, and blanks QMK's own last key, which the
+// Alt Repeat of the QWERTY route reads. All three stay silent until a new
+// command is pressed.
+//
+// Nothing can put the old command back. Switcher presses stay out of both
+// histories: Repeat's, because they return before the tracking at the bottom
+// of process_record_user, and QMK's own (remember_last_key_user). Key releases
+// never write to either. Any other press ends the switcher and is a new
+// command in its own right.
 static bool hd_switching = false;
 
 static bool hd_is_switch_key(uint16_t keycode) {
@@ -1204,7 +1233,8 @@ static bool hd_is_switch_key(uint16_t keycode) {
 static void hd_switch_step(void) {
     if (!hd_switching) {
         hd_switching = true;
-        hd_rev_ok    = false;
+        hd_repeat_forget();
+        hd_rev_ok = false;
         set_last_keycode(KC_NO);
     }
     add_weak_mods(MOD_BIT(KC_LALT));
@@ -1235,15 +1265,17 @@ layer_state_t layer_state_set_user(layer_state_t state) {
     return state;
 }
 
-// Every physical press, at the moment it happens: before tap-hold resolution,
-// and including the presses process_record_user never sees because QMK takes
-// them first (the QWERTY Alt Repeat with nothing to alternate).
+// Every key event, at the moment it happens: before tap-hold resolution, and
+// including the presses process_record_user never sees because QMK takes them
+// first (the QWERTY Alt Repeat with nothing to alternate).
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
-    if (hd_switching && record->event.pressed) {
-        if (hd_is_switch_key(keycode)) {
-            add_weak_mods(MOD_BIT(KC_LALT));
-        } else {
+    if (hd_switching) {
+        if (record->event.pressed && !hd_is_switch_key(keycode)) {
             hd_switch_end();
+        } else {
+            // A step going down, or any key coming up: whatever report follows
+            // must still carry the Alt.
+            add_weak_mods(MOD_BIT(KC_LALT));
         }
     }
     return true;
@@ -1323,6 +1355,14 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         hd_ctx_clear();
     }
 
+    // The window switcher, second stop (the first is pre_process_record_user).
+    // A press that was waiting in QMK's queue when F started the switcher has
+    // not been past the first one with the switcher on: end it now, so that
+    // its Alt is up before this key does anything.
+    if (hd_switching && record->event.pressed && !hd_is_switch_key(keycode)) {
+        hd_switch_end();
+    }
+
     // Reverse Repeat: any action closes it. A command that can be reversed
     // opens it again at the bottom of this function.
     if (record->event.pressed && !hd_rev_keeps(keycode, record)) {
@@ -1396,10 +1436,11 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         case S_TAB:
             // K and V on _NAV, and the Tab of the extra column. Outside the
             // switcher they are ordinary keys and fall through to the tracking
-            // below. Inside it they are its steps: the Alt is already back on
-            // (pre_process_record_user), QMK sends the Tab, and nothing is
-            // remembered.
+            // below. Inside it they are its steps: the Alt is put back in case
+            // QMK cleared it since pre_process_record_user, QMK sends the Tab,
+            // and nothing is remembered.
             if (hd_switching && record->event.pressed) {
+                add_weak_mods(MOD_BIT(KC_LALT));
                 return true;
             }
             break;

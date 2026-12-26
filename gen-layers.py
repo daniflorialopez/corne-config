@@ -50,7 +50,7 @@ LAYER_META = {
         id='nav', name='Nav / Edit', how='hold Repeat — right inner thumb',
         notes=[
             "Arrows under the right home row, page and word motions around them, deleting on the pinky column: Backspace above Delete, and the whole-word versions on the bottom row. The left home row is four plain modifiers — hold <code>T</code> to select with any movement, <code>C</code> to add Ctrl.",
-            "<code>Copy</code> and <code>Paste</code> are Ctrl+Insert and Shift+Insert, which also work in a terminal. <code>Win</code> presses Alt and taps Tab, and keeps Alt down until Nav is released: <code>Tab</code> steps on, <code>⇧Tab</code> steps back, any other key ends it first.",
+            "<code>Copy</code> and <code>Paste</code> are Ctrl+Insert and Shift+Insert, which also work in a terminal. <code>Win</code> presses Alt and taps Tab, and keeps Alt down until Nav is released: <code>Tab</code> steps on, <code>⇧Tab</code> steps back, any other key ends it first. Starting it forgets the last command, so Repeat and <code>Reverse</code> do nothing in the new window until you press a new one.",
             "<code>Reverse</code> sends the opposite of the last movement, once per tap, for nine pairs: arrows, Home/End and word jumps with or without Ctrl, PgUp/PgDn, F3 / Shift+F3 and Ctrl+Tab / Ctrl+Shift+Tab. A selection is reversed as a selection. Repeat still goes the original way. After anything else it does nothing.",
             "The right inner thumb is the key that holds this layer, so <code>AltRep</code> there is reached only from QWERTY, whose Nav keys are elsewhere.",
         ]),

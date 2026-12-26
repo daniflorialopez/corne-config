@@ -427,12 +427,28 @@ switch is Ctrl+Tab and never Ctrl+Alt+Tab. Stepping back is `V`, not Shift+`K`.
 The switcher's Alt is a *weak* modifier, which QMK keeps apart from the
 modifiers of held keys. An Alt you are holding yourself is therefore never
 released by the switcher ending — and Nav+`F` then `P` with Alt held arrives as
-Alt+Ctrl+F, because that Alt is yours. QMK also clears weak modifiers on every
-key press, so `pre_process_record_user()` puts the Alt back for a step and ends
-the switcher for anything else, at the moment the key goes down.
+Alt+Ctrl+F, because that Alt is yours. QMK also clears weak modifiers behind
+the keymap's back — on every key press, and after a key its chord code has
+held back — so the rule is kept at two stops. `pre_process_record_user()` sees
+every key event at the moment it happens: a step or a key release puts the Alt
+back, any other press ends the switcher. `process_record_user()` applies the
+same rule again when the key is acted on, for a press that was still waiting
+for QMK to decide that the Nav thumb is a hold when `F` started the switcher.
 
-Switcher presses are kept out of what Repeat remembers. After a switch, Repeat
-still replays the command from *before* it, in the new window.
+**Starting the switcher forgets the last command.** What Repeat held was meant
+for the window you are leaving, and a stray tap of the thumb in the next one
+would replay an edit or a paste there. So the first `F` blanks what Repeat
+remembers — key or Compose character — which leaves Reverse Repeat with
+nothing to reverse, and blanks QMK's own history for the Alt Repeat of the
+QWERTY route. All three are silent until you press a new command: Nav+`H`,
+`F`, then Repeat is one Delete and nothing more, and `e` Magic, Nav+`F`, Repeat
+leaves `es`. Steps and key releases never put the old command back. The key
+that ends the switcher is a new command like any other, so Nav+`F` `O`, Repeat,
+Nav+More is word right twice, then word left.
+
+Only Nav+`F` does this. A plain Nav hold, the Nav shortcuts, and an Alt+Tab
+made by hand with `S`+`K` clear nothing — that last one is an ordinary command,
+which Repeat sends again.
 
 ### Reverse Repeat
 
@@ -706,8 +722,12 @@ releases is the point, as the complete list of reports
 every reverse pair in both directions with and without Shift, the held-modifier
 conflicts, every kind of action that cancels a reversal, the switcher's Alt
 through steps, interruptions and a separately held Alt, and the adaptive keys
-being cancelled by Nav. It does not know what any host application does with a
-chord.
+being cancelled by Nav. The six rows of the NAV review note are there as well,
+each with the thumb still undecided or already a hold and with Repeat tapped at
+once or two seconds later: every command of the layer, typed text and Compose
+characters are forgotten when the switcher starts, also when Nav is released
+before a step key that is still down, and a fresh command is repeated and
+reversed again. It does not know what any host application does with a chord.
 
 ### The Compose table — `tests/check-compose.py`
 

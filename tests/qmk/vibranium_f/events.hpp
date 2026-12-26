@@ -11,6 +11,8 @@
 //   reports()  every report, so that press and release ORDER can be checked:
 //              "Alt | Alt+Tab | Alt | -"       ("-" is the empty report)
 //
+// and last_report(), what the host holds at this moment.
+//
 // Keys are named after what they are on the base layer, whatever layer is
 // active: "u" is the physical U key, which is word-left while Nav is held.
 #pragma once
@@ -166,6 +168,11 @@ class Events : public TestFixture {
         stream.clear();
     }
 
+    // What the host holds right now: the newest report, forget() or not.
+    std::string last_report() const {
+        return current;
+    }
+
     // A test that sends a Backspace as a COMMAND -- with Ctrl held, or into an
     // empty line -- trips the host model's guard against the adaptive keys
     // doing that by accident. Such a test says so, and must then trip exactly
@@ -261,7 +268,8 @@ class Events : public TestFixture {
                 shown += key_name(k);
             }
         }
-        stream.push_back(shown.empty() ? "-" : shown);
+        current = shown.empty() ? "-" : shown;
+        stream.push_back(current);
 
         for (uint8_t k : report.keys) {
             bool was_down = false;
@@ -282,6 +290,7 @@ class Events : public TestFixture {
     uint8_t                                           previous[KEYBOARD_REPORT_KEYS] = {0};
     uint8_t                                           mods_seen                      = 0;
     uint8_t                                           last_mods                      = 0;
+    std::string                                       current                        = "-";
 };
 
 }  // namespace
