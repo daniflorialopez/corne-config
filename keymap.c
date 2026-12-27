@@ -713,6 +713,25 @@ static uint16_t hd_starter_keycode(uint16_t keycode) {
     return KC_NO;
 }
 
+// What a key press TYPED, as a starter. hd_starter_keycode() names the key;
+// with Shift down a digit or a punctuation key typed its shifted character,
+// and the rules are filed under characters. Shift with the 1 of the number
+// pad is "!", which takes Magic for "!=" and has nothing on Arcane; filed
+// under the key, Arcane replaced it with an inverted mark. A Caps Word minus
+// is an underscore. Letters stay as they are -- their case travels in
+// hd_ctx_shifted -- and so do Space and Tab.
+//
+// Only for keys QMK types itself. Period, Comma and Apostrophe choose their
+// character by Shift and arm it themselves, with that Shift still down.
+static uint16_t hd_typed_starter(uint16_t keycode) {
+    uint16_t   typed  = hd_starter_keycode(keycode);
+    const bool symbol = (typed >= KC_1 && typed <= KC_0) || (typed >= KC_MINS && typed <= KC_SLSH);
+    if (symbol && (hd_shifted() || (typed == KC_MINS && is_caps_word_on()))) {
+        typed = S(typed);
+    }
+    return typed;
+}
+
 static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
     uint16_t typed = hd_starter_keycode(keycode);
     if (typed != KC_NO) {
@@ -1633,7 +1652,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         } else if (keycode != KC_Q) {
             // The plain q on _SYM is the slow path and arms nothing; only the
             // two text routes above do.
-            hd_arm(hd_starter_keycode(keycode));
+            hd_arm(hd_typed_starter(keycode));
         }
 
         const uint16_t repeatable = hd_repeat_normalize_key(keycode);
