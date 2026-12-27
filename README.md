@@ -749,6 +749,7 @@ change shows up as a failing test.
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
 | `test_repeat_forget.cpp` | Repeat after a key it cannot replay: eleven such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |
+| `test_num.cpp` | the Num layer: all thirty keys under both holds and with every combination of modifiers, the layer order, Repeat and Reverse Repeat after every key, the adaptive keys after every key, Caps Word, numbers typed at speed, and what a hurried hold does |
 
 The Nav layer is tested here and only here — the simulator has no layers and no
 commands. `test_nav.cpp` checks what reaches the host as key presses with

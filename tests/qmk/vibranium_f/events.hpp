@@ -69,6 +69,15 @@ class Events : public TestFixture {
         // let through and not recorded: the three views are of the keyboard
         // reports only.
         EXPECT_CALL(driver, send_extra_mock(_)).Times(AnyNumber());
+
+        // QMK's fixture starts every test at timer 0, and its chord code reads
+        // a timer of 0 as "no chord pending". A chord key that is the very
+        // first press of a test (O, E, A, T ...) then waits in the chord
+        // buffer until the next key event instead of for its 45 ms: O held
+        // for 300 ms and then E came out as the E+O chord, v, not as the 5 of
+        // the Num layer. One idle millisecond puts every test on the path a
+        // keyboard takes.
+        idle_for(1);
     }
 
     ~Events() {
