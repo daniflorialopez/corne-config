@@ -113,6 +113,16 @@ bool   layer_state_cmp(layer_state_t state, uint8_t layer);
 int8_t get_repeat_key_count(void);
 void   set_last_keycode(uint16_t keycode);
 
+// The same for the Sys lock: it compiles here and can never be made here.
+// Every event the simulator delivers carries the time 0, so no Space hold
+// ever counts as settled. tests/qmk is where the lock is tested.
+extern layer_state_t layer_state;
+extern layer_state_t default_layer_state;
+void                 layer_on(uint8_t layer);
+void                 layer_off(uint8_t layer);
+uint8_t              get_highest_layer(layer_state_t state);
+#define TIMER_DIFF_16(a, b) ((uint16_t)((a) - (b)))
+
 // quantum/action_tapping.h. Only so that keymap.c still compiles here with
 // HD_FLOW_TAP_AFTER_ADAPTIVE switched on; nothing in the simulator resolves a
 // tap-hold, so it is never called.

@@ -258,12 +258,40 @@ bool get_combo_must_tap(uint16_t combo_index, combo_t *combo) {
     return true;  // all smart combos are tap-only now
 }
 
-// Startup / wake pulse
+// Startup / wake pulse, and the Sys lock light
+//
+// The lights are off unless one of four things is going on: the blue pulse at
+// power-up, the white pulse on waking, the steady red of Boot, and a steady
+// dim green for as long as Sys is locked (see "SYS: the lock" further down;
+// the flag lives up here because the lights read it).
+//
+// The green never cuts into a pulse. A pulse that is running finishes first,
+// and what it leaves behind is whatever the lock says at that moment.
+static bool hd_sys_locked = false;
+
+static void hd_sys_lock(bool on);
+
 #ifdef RGB_MATRIX_ENABLE
 static bool     activity_pulse_active = false;
 static uint16_t activity_pulse_timer  = 0;
 static uint8_t  activity_pulse_hue    = 0;
 static uint8_t  activity_pulse_sat    = 0;
+
+// The board caps brightness at 50 (keyboard.json), which is where the pulses
+// peak. The lock light sits at about half of that.
+#define HD_LOCK_HUE 85
+#define HD_LOCK_VAL 24
+
+// What the lights show when no pulse is running: nothing, or the lock.
+static void hd_lights_rest(void) {
+    if (hd_sys_locked) {
+        rgb_matrix_enable_noeeprom();
+        rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
+        rgb_matrix_sethsv_noeeprom(HD_LOCK_HUE, 255, HD_LOCK_VAL);
+    } else {
+        rgb_matrix_disable_noeeprom();
+    }
+}
 
 static void start_activity_pulse(uint8_t hue, uint8_t sat) {
     rgb_matrix_enable_noeeprom();
@@ -289,10 +317,6 @@ void suspend_power_down_user(void) {
     activity_pulse_active = false;
 }
 
-void suspend_wakeup_init_user(void) {
-    start_activity_pulse(0, 0); // white wake pulse
-}
-
 void housekeeping_task_user(void) {
     if (!activity_pulse_active) {
         return;
@@ -306,8 +330,8 @@ void housekeeping_task_user(void) {
     } else if (t < 1200) {
         v = 200 - (uint8_t)(200 * (t - 140) / 1060);       // fade
     } else {
-        rgb_matrix_disable_noeeprom();
         activity_pulse_active = false;
+        hd_lights_rest();
         return;
     }
 
@@ -324,6 +348,25 @@ bool shutdown_user(bool jump_to_bootloader) {
     return true;
 }
 #endif
+
+// The lock has changed. A pulse that is running is left to finish.
+static void hd_lock_light(void) {
+#ifdef RGB_MATRIX_ENABLE
+    if (!activity_pulse_active) {
+        hd_lights_rest();
+    }
+#endif
+}
+
+// The host has woken the keyboard up, or taken it back after a reconnect
+// that never cut its power. It starts unlocked, like after power-up, and
+// with the white pulse.
+void suspend_wakeup_init_user(void) {
+    hd_sys_lock(false);
+#ifdef RGB_MATRIX_ENABLE
+    start_activity_pulse(0, 0);
+#endif
+}
 
 // Helpers
 
@@ -1349,11 +1392,96 @@ static void hd_switch_end(void) {
     send_keyboard_report();
 }
 
-// However _NAV was entered -- the Repeat thumb, or either Nav key of the
-// QWERTY layer -- leaving it is what commits the switch.
+// -----------------------------------------------------------------------------
+// SYS: the lock, and Boot
+// -----------------------------------------------------------------------------
+// Sys is a held layer: either extra-column home key, for as long as it is
+// down. The lock keeps that same layer on with nothing held, for a run of
+// commands -- volume, then brightness, then the next track.
+//
+//   on    hold Space until Sym is on, tap Arcane, let Space go
+//   off   tap Arcane
+//
+// Both taps are swallowed: Arcane does nothing else with them.
+//
+// The gesture has to be one nobody types by accident, so it is narrow:
+//
+//   - The hold has SETTLED. Arcane goes down at least TAPPING_TERM after
+//     Space did, which is QMK's own line for "this key arrived after the hold
+//     was decided" (action_tapping.c). An Arcane rolled over a Space, or
+//     tapped inside one that Permissive Hold then makes a hold, arrived
+//     before that line and never locks, however QMK settles the Space.
+//   - The hold is FRESH. Arcane is the first key pressed since it settled:
+//     "Space-hold, @, Arcane" is still the euro sign.
+//   - Nothing else is going on. Vibranium is the default layer, no other
+//     layer is on -- so not Mouse, not a tapped Lang, not a Sys key held --
+//     no modifier is down, and the hands are not swapped.
+//
+// One layer, one map: locked, every key does what it does with a Sys key
+// held. Except Boot.
+//
+// Boot wants a Sys KEY down. hd_sys_held follows the two keys and nothing
+// else: it says whether the layer would be on WITHOUT the lock. QMK's
+// momentary layer keeps no count -- of two Sys keys held, letting either go
+// ends it -- and hd_sys_held copies exactly that. So the lock adds no way of
+// reaching Boot that was not there before, and letting a Sys key go always
+// disarms it. By the lock alone both Boot keys are dead positions.
+//
+// The lock ends when Arcane is tapped, when a default layer is selected
+// (Sys + M, Sys + G), when the Mouse layer comes on, and when the keyboard
+// wakes up. It is never stored: after power-up there is none.
+//
+// The layer bit is kept in ONE place, layer_state_set_user() below: while the
+// lock is on, no change of layers can take _SYS away. That is why a Sys key
+// pressed and let go under the lock leaves it on, and why QMK's own MO()
+// needs no replacing.
+static bool     hd_sys_held  = false;  // the layer would be on by its keys alone
+static bool     hd_sym_fresh = false;  // Space is held as Sym, and nothing pressed since
+static uint16_t hd_sym_time  = 0;      // when that Space went down
+
+static void hd_sys_lock(bool on) {
+    if (hd_sys_locked == on) {
+        return;
+    }
+    hd_sys_locked = on;
+    if (on) {
+        layer_on(_SYS);
+    } else if (!hd_sys_held) {
+        layer_off(_SYS);
+    }
+    hd_lock_light();
+}
+
+// "Nothing else is going on", asked when Space settles as a hold -- before
+// QMK switches _SYM on, so a clean start is no layer at all.
+static bool hd_sys_lock_allowed(void) {
+#ifdef SWAP_HANDS_ENABLE
+    if (is_swap_hands_on()) {
+        return false;
+    }
+#endif
+    return layer_state == 0 && get_highest_layer(default_layer_state) == _BASE && !(get_mods() | get_oneshot_mods());
+}
+
 layer_state_t layer_state_set_user(layer_state_t state) {
+    // However _NAV was entered -- the Repeat thumb, or either Nav key of the
+    // QWERTY layer -- leaving it is what commits the window switch.
     if (!layer_state_cmp(state, _NAV)) {
         hd_switch_end();
+    }
+
+    // The Sys lock. Mouse coming on ends it; until then it holds _SYS on
+    // through every change of layers, a Sys key being let go included.
+    if (hd_sys_locked) {
+        if (layer_state_cmp(state, _MOUSE)) {
+            hd_sys_locked = false;
+            if (!hd_sys_held) {
+                state &= ~((layer_state_t)1 << _SYS);
+            }
+            hd_lock_light();
+        } else {
+            state |= (layer_state_t)1 << _SYS;
+        }
     }
     return state;
 }
@@ -1439,6 +1567,15 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         clear_oneshot_layer_state(ONESHOT_OTHER_KEY_PRESSED);
     }
 
+    // The Sys lock: is this the Arcane that makes it? Only as the first press
+    // after a Space hold that had settled before this key went down. Every
+    // press ends "fresh", this one too; the hold itself sets it, below.
+    bool sys_lock_tap = false;
+    if (record->event.pressed) {
+        sys_lock_tap = hd_sym_fresh && keycode == HD_ARCANE && TIMER_DIFF_16(record->event.time, hd_sym_time) >= TAPPING_TERM;
+        hd_sym_fresh = false;
+    }
+
     // Invariant 3 of the adaptive keys: any other press closes the context,
     // before anything below gets a chance to arm a new one. Doing it here, in
     // one place, is what makes a stale trigger impossible -- Backspace, an
@@ -1510,9 +1647,52 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
         case HD_ARCANE:
             if (record->event.pressed) {
-                hd_adaptive(HD_ON_ARCANE);
+                if (hd_sys_locked || sys_lock_tap) {
+                    // The Sys lock, off or on. The tap is swallowed; like an
+                    // Arcane with nothing to act on, it spends the context.
+                    hd_sys_lock(!hd_sys_locked);
+                    hd_ctx_clear();
+                } else {
+                    hd_adaptive(HD_ON_ARCANE);
+                }
             }
             return false;
+
+        // The three keys the Sys lock watches. None of them is changed: they
+        // break out to the tracking below and QMK does the rest.
+        case SPC_SYM:
+            // Its hold side going down, or coming up again.
+            if (record->tap.count == 0) {
+                hd_sym_fresh = record->event.pressed && hd_sys_lock_allowed();
+                hd_sym_time  = record->event.time;
+            }
+            break;
+
+        case SYS:
+            hd_sys_held = record->event.pressed;
+            break;
+
+        case QK_BOOT:
+            // Only with a Sys key down. By the lock alone: a dead position.
+            if (!hd_sys_held) {
+                return false;
+            }
+            break;
+
+        case VIBRA:
+        case QWERTY:
+            // Selecting a default layer ends the Sys lock: whichever layer,
+            // and also when it is the one already in use. QMK switches when
+            // the key is let go, so that is when the lock goes.
+            //
+            // Done here and not in default_layer_state_set_user(): QMK's
+            // header declares that hook weak, which makes a definition in
+            // this file weak as well, and the linker is then free to keep
+            // QMK's empty one. In the test build it does.
+            if (!record->event.pressed) {
+                hd_sys_lock(false);
+            }
+            break;
 
         // Both end Caps Word, as the keys they stand for would: a movement
         // or a window switch is not part of the word. They have to do it

@@ -54,7 +54,7 @@ position, so a high default layer shadows every layer beneath it — putting
 | `_SYM` | hold Space, right middle thumb | Symbols and programming punctuation |
 | `_NUM` | hold R (left inner thumb) **or** hold O | Numbers and F1–F15 |
 | `_LANG` | tap Lang, left extra column top | One-shot Compose layer; explicit fallback to Arcane |
-| `_SYS` | hold Sys, either extra column home | Media, brightness, boot, layer switching |
+| `_SYS` | hold Sys, either extra column home; or [lock it](#the-sys-lock) | Media, brightness, boot, layer switching |
 | `_MOUSE` | toggled from Sys | Pointer fallback |
 
 ## Base layer
@@ -543,6 +543,58 @@ alternates (Delete gives Backspace), which Reverse deliberately does not have.
 The two are kept apart: what Alt Repeat sends is not a command Reverse will
 reverse, and a window switch leaves Alt Repeat nothing to alternate.
 
+## The Sys lock
+
+Sys is a held layer: either extra-column home key, for as long as it is down.
+For a run of commands — volume, then brightness, then the next track — the
+same layer can be locked on with nothing held.
+
+| | |
+|---|---|
+| Lock | hold Space until Sym is on, tap Arcane, let Space go |
+| Unlock | tap Arcane |
+
+Both taps are swallowed: Arcane does nothing else with them. Locked, the whole
+board glows a dim green; the thumbs still type, as they do with a Sys key
+held.
+
+**It is hard to do by accident, on purpose.** The lock is made only when all
+of this holds:
+
+- Sym was already on when Arcane went down: at least the tapping term, 250 ms,
+  after Space. That is the same line QMK draws. An Arcane rolled over a Space,
+  or tapped inside a short one, comes before it and never locks, whatever QMK
+  then makes of the Space.
+- Arcane is the first key since. Space-hold, `@`, Arcane is still `€`.
+- Nothing else is going on: Vibranium is the default layer, no other layer is
+  on (Nav, Num, a tapped Lang, Mouse, a Sys key held), no modifier is down, the
+  hands are not swapped.
+
+A Space pressed within 150 ms of a letter is a typed space (Flow Tap) and
+holds no layer, so the gesture needs the same short pause as any Sym hold.
+
+**One map.** Locked, every key does what it does with a Sys key held. The one
+exception is Boot.
+
+**Boot wants a Sys key down.** By the lock alone both Boot keys are dead. With
+a Sys key held they are Boot, locked or not; let the key go and they are dead
+again. Of two Sys keys held, letting either go already disarms it — that is
+when QMK's held layer ends too — so the lock adds no way of reaching Boot that
+was not there before.
+
+**What ends it,** besides Arcane: selecting a default layer (Sys + `M` or
+Sys + `G`, also when it is the one already in use), the Mouse layer coming on,
+and the keyboard waking up. It is never stored, so after power-up there is
+none. A Sys key pressed and let go under the lock leaves it on.
+
+**Repeat and the rest.** The two taps are presses of Arcane with nothing to act
+on: Repeat keeps what it had, Reverse Repeat closes, the adaptive context is
+spent. A command under the lock makes Repeat forget, as it does with a Sys key
+held.
+
+The light waits for the blue start-up pulse or the white wake pulse to finish,
+and Boot's red replaces it. It is the one part of this the tests cannot see.
+
 ## Timing
 
 ```c
@@ -753,6 +805,7 @@ change shows up as a failing test.
 | `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
 | `test_sys.cpp` | the Sys and Mouse layers: every position under both Sys keys and in both release orders, as key, consumer and mouse reports; the default layer, the chords switch, Boot, Mouse with a Sys key held over it, the layer order, and Repeat after a command |
+| `test_sys_lock.cpp` | the Sys lock: the gesture and where its line is to the millisecond, everything that must not lock, every position locked against the same position held, Boot by the lock alone and with a Sys key, what ends the lock, and Repeat, Reverse Repeat, the adaptive keys and Caps Word around it |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
@@ -786,7 +839,9 @@ two files and sends no input.
 Synthetic input, in a process, on a model of the host. Switch bounce, the scan
 loop under load, the USB stack, the split link, whether the real host delivers
 Compose into a given application, whether a hand really rolls the way a test
-says it does, and whether any of it is comfortable all need the keyboard.
+says it does, and whether any of it is comfortable all need the keyboard. So do
+the lights — the test build has none — and what a host does with a media key
+or a Print Screen.
 
 Both runners need a compiler, and the second needs `make` and QMK's googletest
 submodule. On NixOS:

@@ -94,6 +94,10 @@ void vib_reset(void) {
     hd_switching          = false;
     set_last_keycode(KC_NO);  // QMK's own history, which Alt Repeat reads
     caps_word_off();
+    hd_sys_locked         = false;
+    hd_sys_held           = false;
+    hd_sym_fresh          = false;
+    layer_clear();            // QMK's own clean-up ran while the lock held _SYS on
     combo_enable();           // Sys + F switches the chords off
     swap_hands_off();         // Sys + More swaps the hands
     vib_boot_count = 0;
@@ -129,6 +133,11 @@ bool vib_layer_on(const char *name) {
 
 bool vib_default_layer_is(const char *name) {
     return get_highest_layer(default_layer_state) == vib_layer(name);
+}
+
+// What QMK calls when the host wakes the keyboard up, or enumerates it again.
+void vib_wake(void) {
+    suspend_wakeup_init_user();
 }
 
 bool vib_combos_on(void) {

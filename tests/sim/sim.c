@@ -75,6 +75,21 @@ bool   layer_state_cmp(layer_state_t state, uint8_t layer) { return (state >> la
 int8_t get_repeat_key_count(void) { return 0; }
 void   set_last_keycode(uint16_t keycode) { (void)keycode; }
 
+// What the Sys lock of keymap.c links against. Never reached either: the lock
+// needs a Space hold that has lasted the tapping term, and every event here
+// carries the time 0.
+layer_state_t layer_state         = 0;
+layer_state_t default_layer_state = 1;
+void          layer_on(uint8_t layer) { layer_state |= (layer_state_t)(1u << layer); }
+void          layer_off(uint8_t layer) { layer_state &= (layer_state_t)~(1u << layer); }
+uint8_t       get_highest_layer(layer_state_t state) {
+    uint8_t layer = 0;
+    while (state >>= 1) {
+        layer++;
+    }
+    return layer;
+}
+
 static bool is_basic(uint16_t kc) {
     return kc <= QK_BASIC_MAX;
 }

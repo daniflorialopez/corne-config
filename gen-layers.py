@@ -78,6 +78,7 @@ LAYER_META = {
         notes=[
             "Held from either half, so it is reachable whichever hand is free. Media and brightness on the left, transport on the right.",
             "<code>Vibra</code> and <code>QWERTY</code> switch the persistent default layer. <code>Boot</code> sits on both extra columns and is the only destructive key on the board.",
+            "It can be locked: hold Space until Sym is on, tap Arcane, let Space go. Arcane again unlocks, and so do <code>Vibra</code>, <code>QWERTY</code> and <code>Mouse</code>. Locked, the board glows green and everything here works except <code>Boot</code>, which wants a Sys key held.",
         ]),
     '_MOUSE': dict(
         id='mouse', name='Mouse / Scroll', how='toggle from Sys',
