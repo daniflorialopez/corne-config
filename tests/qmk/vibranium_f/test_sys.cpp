@@ -1,6 +1,11 @@
 // Event-level tests for the Sys layer and for the Mouse layer it opens,
 // written for the SYS design of 28 December 2026.
 //
+// The layout is that design's: playback on the right home row under the four
+// fingers (Previous, Play/Pause, Next, Stop on A E I H), Print Screen on P,
+// and Magic and Enter dead. Before it, playback began one key further in, on
+// Magic, and Print Screen was on Enter.
+//
 //   - every position under both Sys keys, in both release orders: what goes
 //     to the host as a key, as a consumer report (media, volume, brightness)
 //     or not at all, and that a dead position blocks the letter beneath it;
@@ -102,7 +107,7 @@ void PrintTo(const Cell &cell, std::ostream *os) {
 const Cell cells[] = {
     {"x", "", ""},
     {"w", "", ""},
-    {"Enter", "PrtSc | -", ""},
+    {"Enter", "", ""},
     {"Esc", "ScrLk | -", ""},
     {"Period", "Pause | -", ""},
     {"Comma", "", ""},
@@ -113,13 +118,13 @@ const Cell cells[] = {
     {"n", "", "Vol+ | -"},
     {"t", "", "Bri- | -"},
     {"k", "", "Bri+ | -"},
-    {"Magic", "", "Prev | -"},
-    {"a", "", "Play | -"},
-    {"e", "", "Next | -"},
-    {"i", "", "Stop | -"},
-    {"h", "", ""},
+    {"Magic", "", ""},
+    {"a", "", "Prev | -"},
+    {"e", "", "Play | -"},
+    {"i", "", "Next | -"},
+    {"h", "", "Stop | -"},
 
-    {"p", "", ""},
+    {"p", "PrtSc | -", ""},
     {"l", "", ""},
     {"d", "NumLk | -", ""},
     {"u", "", ""},
@@ -321,10 +326,11 @@ TEST_F(Sys, the_layer_is_the_same_from_qwerty) {
         settled("n");
         settled("Esc");
         settled("h");
+        settled("Comma");
         up(hold, 300);
     }
 
-    EXPECT_EQ(extras(), "Vol+ | - | Vol+ | -") << trace();
+    EXPECT_EQ(extras(), "Vol+ | - | Stop | - | Vol+ | - | Stop | -") << trace();
     EXPECT_EQ(reports(), "ScrLk | - | ScrLk | -") << trace();
     EXPECT_EQ(text(), "") << trace();
 
@@ -513,9 +519,33 @@ TEST_F(Sys, with_mouse_on_a_sys_key_still_reaches_what_mouse_leaves_open) {
     }
 
     EXPECT_EQ(extras(), "Vol+ | - | Vol+ | -") << trace();
-    EXPECT_EQ(reports(), "NumLk | - | NumLk | -") << trace();
+    EXPECT_EQ(reports(), "NumLk | - | PrtSc | - | NumLk | - | PrtSc | -") << trace();
     EXPECT_EQ(mouse(), "") << trace();
     EXPECT_EQ(text(), "") << trace();
+
+    settled("j");
+    expect_at_rest();
+}
+
+// The row of the design note, in one piece: Mouse on and a Sys key held. P is
+// still Print Screen, Enter scrolls left, Magic A E I move the pointer, H is
+// the right button, and none of the playback keys beneath them is sent.
+TEST_F(Sys, with_mouse_on_and_sys_held_playback_does_not_show_through) {
+    mouse_on();
+    for (const char *hold : holds) {
+        forget();
+        down(hold, 300);
+        for (const char *name : {"p", "Enter", "Magic", "a", "e", "i", "h"}) {
+            down(name, 200);
+            up(name, 300);
+        }
+        up(hold, 300);
+
+        EXPECT_EQ(reports(), "PrtSc | -") << hold << "\n" << trace();
+        EXPECT_EQ(mouse(), "WheelLeft Left Down Up Right Button2") << hold << "\n" << trace();
+        EXPECT_EQ(extras(), "") << hold << "\n" << trace();
+        EXPECT_EQ(text(), "") << hold << "\n" << trace();
+    }
 
     settled("j");
     expect_at_rest();
@@ -551,7 +581,7 @@ TEST_F(Sys, sys_j_closes_the_mouse_layer_too) {
 // ---------------------------------------------------------------------------
 
 TEST_F(Sys, sys_covers_the_layers_beneath_it) {
-    // Num, by the left inner thumb: A is 4 there.
+    // Num, by the left inner thumb: A is 4 there, and Previous on Sys.
     down("r", 300);
     under("Sys", "a");
     up("r", 300);
@@ -570,7 +600,7 @@ TEST_F(Sys, sys_covers_the_layers_beneath_it) {
     settled("Lang");
     under("SysRight", "n");
 
-    EXPECT_EQ(extras(), "Play | - | Play | - | Play | - | Vol+ | -") << trace();
+    EXPECT_EQ(extras(), "Prev | - | Prev | - | Prev | - | Vol+ | -") << trace();
     EXPECT_EQ(reports(), "") << trace();
     EXPECT_EQ(text(), "") << trace();
     expect_at_rest();

@@ -1674,8 +1674,8 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
     return true;
 }
-// Only _BASE, _NAV and _SYM carry ASCII art below; open layers.html in this
-// folder for a drawn diagram of all eight layers, in physical column order.
+// Only _BASE, _NAV, _SYM and _SYS carry ASCII art below; open layers.html in
+// this folder for a drawn diagram of all eight layers, in physical column order.
 //
 // Reading the arrays: rows 0 and 1 run  L[pinky ring mid index inner extra]
 // then R[extra inner index mid ring pinky];  row 2 drops the extra keys;
@@ -1791,12 +1791,28 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
 
     /*
-     * Layer 5 — System
+     * Layer 5 — System            (hold Sys, either extra column home)    SYS v1
+     *
+     *   ----   ----   Vibra  QWERTY Mouse    ||   ----   ScrLk  Pause  ----   ----
+     *   Mute   Vol-   Vol+   Bri-   Bri+     ||   ----   Prev   Play   Next   Stop
+     *   Chords PrtSc  ----   NumLk  Compose  ||   Swap   ----   ----   ----   ----
+     *
+     *   extra cols   Boot / the Sys key   ||   Boot / the Sys key
+     *   all six thumbs: transparent
+     *
+     * ---- is a dead position: it sends nothing and blocks the key beneath it.
+     *
+     * Playback sits on the right home row under the four fingers, A E I H,
+     * and Print Screen on P: with the right Sys key held that is the left
+     * ring finger, away from Boot. Until SYS v1 playback began one key
+     * further in, on Magic, and Print Screen was on Enter; both are dead now.
+     * The Mouse layer covers Enter, Magic, A, E, I and H, so with Mouse on
+     * and a Sys key held those move the pointer and P still is Print Screen.
      */
     [_SYS] = LAYOUT_split_3x5_3_ex2(
-        XXXXXXX, XXXXXXX, VIBRA,   QWERTY,  MOUSE_TG, QK_BOOT,    QK_BOOT, KC_PSCR, KC_SCRL, KC_PAUS, XXXXXXX, XXXXXXX,
-        KC_MUTE, KC_VOLD, KC_VOLU, KC_BRID, KC_BRIU, _______,     _______, KC_MPRV, KC_MPLY, KC_MNXT, KC_MSTP, XXXXXXX,
-        CM_TOGG, XXXXXXX, XXXXXXX, KC_NUM,  COMPOSE,                        SH_TOGG, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+        XXXXXXX, XXXXXXX, VIBRA,   QWERTY,  MOUSE_TG, QK_BOOT,    QK_BOOT, XXXXXXX, KC_SCRL, KC_PAUS, XXXXXXX, XXXXXXX,
+        KC_MUTE, KC_VOLD, KC_VOLU, KC_BRID, KC_BRIU, _______,     _______, XXXXXXX, KC_MPRV, KC_MPLY, KC_MNXT, KC_MSTP,
+        CM_TOGG, KC_PSCR, XXXXXXX, KC_NUM,  COMPOSE,                        SH_TOGG, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
                                       _______, _______, _______,     _______, _______, _______
     ),
 
