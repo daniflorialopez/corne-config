@@ -1975,7 +1975,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      *
      *   ----   ----   Vibra  QWERTY Mouse    ||   ----   ScrLk  Pause  ----   ----
      *   Mute   Vol-   Vol+   Bri-   Bri+     ||   ----   Prev   Play   Next   Stop
-     *   Chords PrtSc  ----   NumLk  Compose  ||   Swap   ----   ----   ----   ----
+     *   Chords PrtSc  ----   NumLk  Compose  ||   ----   ----   ----   ----   ----
      *
      *   extra cols   Boot / the Sys key   ||   Boot / the Sys key
      *   all six thumbs: transparent
@@ -1988,11 +1988,15 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * further in, on Magic, and Print Screen was on Enter; both are dead now.
      * The Mouse layer covers Enter, Magic, A, E, I and H, so with Mouse on
      * and a Sys key held those move the pointer and P still is Print Screen.
+     *
+     * More was Hand Swap (SH_TOGG) until SYS v1 and is dead on trial. The
+     * feature is still compiled in -- SWAP_HANDS_ENABLE in rules.mk -- and
+     * only lacks a key: putting SH_TOGG back here is the whole undo.
      */
     [_SYS] = LAYOUT_split_3x5_3_ex2(
         XXXXXXX, XXXXXXX, VIBRA,   QWERTY,  MOUSE_TG, QK_BOOT,    QK_BOOT, XXXXXXX, KC_SCRL, KC_PAUS, XXXXXXX, XXXXXXX,
         KC_MUTE, KC_VOLD, KC_VOLU, KC_BRID, KC_BRIU, _______,     _______, XXXXXXX, KC_MPRV, KC_MPLY, KC_MNXT, KC_MSTP,
-        CM_TOGG, KC_PSCR, XXXXXXX, KC_NUM,  COMPOSE,                        SH_TOGG, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+        CM_TOGG, KC_PSCR, XXXXXXX, KC_NUM,  COMPOSE,                        XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
                                       _______, _______, _______,     _______, _______, _______
     ),
 

@@ -10,7 +10,8 @@
 //     to the host as a key, as a consumer report (media, volume, brightness)
 //     or not at all, and that a dead position blocks the letter beneath it;
 //   - the modes: Vibranium and QWERTY as the default layer, the Mouse layer
-//     and its exit, the chords switch;
+//     and its exit, the chords switch -- and Hand Swap, which has no key any
+//     more;
 //   - Boot, on both extra-column keys, with either Sys key held;
 //   - the Mouse layer on its own and with a Sys key held over it;
 //   - the layer order, the thumbs that pass through, and what a Sys command
@@ -100,10 +101,10 @@ void PrintTo(const Cell &cell, std::ostream *os) {
     *os << cell.name;
 }
 
-// Twenty-four of the thirty-two. The other eight change the keyboard instead
+// Twenty-five of the thirty-two. The other seven change the keyboard instead
 // and have tests of their own below: M and G (the default layer), J (Mouse),
-// F (the chords), More (the hands), V (the Compose key, which the host model
-// wants finished), and the two Boot keys.
+// F (the chords), V (the Compose key, which the host model wants finished),
+// and the two Boot keys.
 const Cell cells[] = {
     {"x", "", ""},
     {"w", "", ""},
@@ -127,6 +128,7 @@ const Cell cells[] = {
     {"p", "PrtSc | -", ""},
     {"l", "", ""},
     {"d", "NumLk | -", ""},
+    {"More", "", ""},
     {"u", "", ""},
     {"o", "", ""},
     {"y", "", ""},
@@ -361,18 +363,34 @@ TEST_F(Sys, f_switches_the_chords_off_and_on) {
 }
 
 // ---------------------------------------------------------------------------
-// More: the hands
+// More: Hand Swap, which has no key
 // ---------------------------------------------------------------------------
 
-// Sys + More swaps the hands. Swapped, the physical A key is where T was, and
-// the physical V key is where More was: Sys with that one swaps them back.
-TEST_F(Sys, more_swaps_the_hands) {
-    sys("More");
-    EXPECT_TRUE(vib_hands_swapped()) << trace();
+// Sys + More swapped the hands until SYS v1. The position is dead now, under
+// either Sys key.
+TEST_F(Sys, more_does_not_swap_the_hands) {
+    for (const char *hold : holds) {
+        under(hold, "More");
+        EXPECT_FALSE(vib_hands_swapped()) << hold << "\n" << trace();
+    }
     settled("a");
 
+    EXPECT_EQ(text(), "a") << trace();
+    EXPECT_EQ(extras(), "") << trace();
+    expect_at_rest();
+}
+
+// The feature itself is still in the firmware. Switched on from outside, the
+// hands are swapped as they were: the physical A key is where T was. The
+// physical V key is then where More was, and Sys with it is dead as well --
+// there is no key that swaps them back either.
+TEST_F(Sys, hand_swap_is_still_in_the_firmware_without_a_key) {
+    vib_swap_hands(true);
+    settled("a");
     sys("v");
-    EXPECT_FALSE(vib_hands_swapped()) << trace();
+    EXPECT_TRUE(vib_hands_swapped()) << trace();
+
+    vib_swap_hands(false);
     settled("a");
 
     EXPECT_EQ(text(), "ta") << trace();
@@ -515,7 +533,9 @@ TEST_F(Sys, with_mouse_on_a_sys_key_still_reaches_what_mouse_leaves_open) {
         settled("p");
         settled("b");
         settled("Comma");
+        settled("More");
         up(hold, 300);
+        EXPECT_FALSE(vib_hands_swapped()) << hold << "\n" << trace();
     }
 
     EXPECT_EQ(extras(), "Vol+ | - | Vol+ | -") << trace();

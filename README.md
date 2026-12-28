@@ -916,6 +916,8 @@ Things that are true right now and might not be intended:
   `process_record_user` but are not on any layer, so they are unreachable.
   `REDO`, `ALT_TAB`, `ALT_STAB` and `SELW_L` are defined but unused; `ALT_TAB`
   left the Nav layer when the window switcher took its place.
+- Hand Swap is compiled in (`SWAP_HANDS_ENABLE`) and has no key. `SH_TOGG` was
+  on Sys + More until the SYS v1 trial took it off; the position is dead.
 - `get_alt_repeat_key_keycode_user` maps a held Ctrl or Alt with Tab, and a
   held Ctrl with Z, to their opposites. Only the Alt Repeat of the QWERTY route
   ever reaches it, because from the base layer the Nav thumb cannot be pressed.
