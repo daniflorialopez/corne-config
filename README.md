@@ -752,6 +752,7 @@ change shows up as a failing test.
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
 | `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
+| `test_sys.cpp` | the Sys and Mouse layers: every position under both Sys keys and in both release orders, as key, consumer and mouse reports; the default layer, the chords switch, Boot, Mouse with a Sys key held over it, the layer order, and Repeat after a command |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |

@@ -13,6 +13,17 @@
 //
 // and last_report(), what the host holds at this moment.
 //
+// Two more streams, for the Sys and Mouse layers, which the three views above
+// leave out:
+//
+//   extras()   the consumer reports -- media keys, volume, brightness -- in
+//              order: "Vol+ | -"                ("-" is the release)
+//   mouse()    what the pointer was asked to do, each thing once, in the
+//              order it first happened: "Left Button2"
+//
+// with last_extra() and last_mouse() for what is held now, and boots(), how
+// often the jump to the bootloader was asked for.
+//
 // Keys are named after what they are on the base layer, whatever layer is
 // active: "u" is the physical U key, which is word-left while Nav is held.
 #pragma once
@@ -39,6 +50,11 @@ uint16_t              vib_keycode(const char *name);
 void                  vib_reset(void);
 void                  vib_default_layer(const char *name);
 bool                  vib_layer_on(const char *name);
+bool                  vib_default_layer_is(const char *name);
+bool                  vib_combos_on(void);
+bool                  vib_hands_swapped(void);
+void                  vib_swap_hands(bool on);
+uint8_t               vib_boots(void);
 }
 
 using testing::_;
@@ -65,10 +81,11 @@ class Events : public TestFixture {
         vib_reset();
         host_reset();
         EXPECT_CALL(driver, send_keyboard_mock(_)).Times(AnyNumber()).WillRepeatedly(Invoke([this](report_keyboard_t &report) { on_report(report); }));
-        // The media keys of the Sys layer go out as consumer reports. They are
-        // let through and not recorded: the three views are of the keyboard
-        // reports only.
-        EXPECT_CALL(driver, send_extra_mock(_)).Times(AnyNumber());
+        // The media keys of the Sys layer go out as consumer reports and the
+        // Mouse layer as mouse reports. Both are recorded apart: the three
+        // views are of the keyboard reports only.
+        EXPECT_CALL(driver, send_extra_mock(_)).Times(AnyNumber()).WillRepeatedly(Invoke([this](report_extra_t &report) { on_extra(report); }));
+        EXPECT_CALL(driver, send_mouse_mock(_)).Times(AnyNumber()).WillRepeatedly(Invoke([this](report_mouse_t &report) { on_mouse(report); }));
 
         // QMK's fixture starts every test at timer 0, and its chord code reads
         // a timer of 0 as "no chord pending". A chord key that is the very
@@ -179,6 +196,43 @@ class Events : public TestFixture {
     void forget() {
         downs.clear();
         stream.clear();
+        extra_stream.clear();
+        mouse_seen.clear();
+    }
+
+    // Every consumer report, in order: "Vol+ | -".
+    std::string extras() const {
+        std::string out;
+        for (const std::string &r : extra_stream) {
+            if (!out.empty()) out += " | ";
+            out += r;
+        }
+        return out;
+    }
+
+    // The consumer key the host holds right now, forget() or not.
+    std::string last_extra() const {
+        return current_extra;
+    }
+
+    // What the pointer was asked to do, each thing once: "Left Button2".
+    std::string mouse() const {
+        std::string out;
+        for (const std::string &r : mouse_seen) {
+            if (!out.empty()) out += " ";
+            out += r;
+        }
+        return out;
+    }
+
+    // What the newest mouse report asks for, forget() or not; "-" for nothing.
+    std::string last_mouse() const {
+        return current_mouse;
+    }
+
+    // How often the jump to the bootloader was asked for.
+    int boots() const {
+        return vib_boots();
     }
 
     // What the host holds right now: the newest report, forget() or not.
@@ -195,7 +249,7 @@ class Events : public TestFixture {
     }
 
     std::string trace() const {
-        return "host saw: " + chords() + "\nreports:  " + reports() + "\n";
+        return "host saw: " + chords() + "\nreports:  " + reports() + "\nconsumer: " + extras() + "\nmouse:    " + mouse() + "\n";
     }
 
     std::vector<KeyDown>     downs;
@@ -239,6 +293,10 @@ class Events : public TestFixture {
             case KC_ESC:  return "Esc";
             case KC_SPC:  return "Space";
             case KC_APP:  return "Compose";
+            case KC_PSCR: return "PrtSc";
+            case KC_SCRL: return "ScrLk";
+            case KC_PAUS: return "Pause";
+            case KC_NUM:  return "NumLk";
             case KC_DOT:  return ".";
             case KC_COMM: return ",";
             case KC_SLSH: return "/";
@@ -254,9 +312,11 @@ class Events : public TestFixture {
             return *found->second;
         }
         const uint16_t keycode = vib_keycode(name.c_str());
+        // Sys is on the board twice; "SysRight" is the second of the two.
+        int skip = name == "SysRight" ? 1 : 0;
         for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
             for (uint8_t col = 0; col < MATRIX_COLS; col++) {
-                if (keycode != KC_NO && keymaps[0][row][col] == keycode) {
+                if (keycode != KC_NO && keymaps[0][row][col] == keycode && skip-- == 0) {
                     keys[name] = std::unique_ptr<KeymapKey>(new KeymapKey(0, col, row, keycode));
                     return *keys[name];
                 }
@@ -297,7 +357,68 @@ class Events : public TestFixture {
         memcpy(previous, report.keys, sizeof previous);
     }
 
+    static std::string consumer_name(uint16_t usage) {
+        switch (usage) {
+            case 0:                    return "-";
+            case AUDIO_MUTE:           return "Mute";
+            case AUDIO_VOL_DOWN:       return "Vol-";
+            case AUDIO_VOL_UP:         return "Vol+";
+            case BRIGHTNESS_DOWN:      return "Bri-";
+            case BRIGHTNESS_UP:        return "Bri+";
+            case TRANSPORT_PREV_TRACK: return "Prev";
+            case TRANSPORT_PLAY_PAUSE: return "Play";
+            case TRANSPORT_NEXT_TRACK: return "Next";
+            case TRANSPORT_STOP:       return "Stop";
+        }
+        char buffer[16];
+        snprintf(buffer, sizeof buffer, "0x%03X", usage);
+        return buffer;
+    }
+
+    // QMK sends a release for the system page as well, at every layer change;
+    // nothing on this keymap ever presses a system key, so only a press there
+    // would be news.
+    void on_extra(const report_extra_t &report) {
+        if (report.report_id != REPORT_ID_CONSUMER) {
+            if (report.usage != 0) extra_stream.push_back("System " + consumer_name(report.usage));
+            return;
+        }
+        current_extra = consumer_name(report.usage);
+        extra_stream.push_back(current_extra);
+    }
+
+    void on_mouse(const report_mouse_t &report) {
+        std::vector<std::string> now;
+        if (report.x < 0) now.push_back("Left");
+        if (report.x > 0) now.push_back("Right");
+        if (report.y < 0) now.push_back("Up");
+        if (report.y > 0) now.push_back("Down");
+        if (report.v > 0) now.push_back("WheelUp");
+        if (report.v < 0) now.push_back("WheelDown");
+        if (report.h < 0) now.push_back("WheelLeft");
+        if (report.h > 0) now.push_back("WheelRight");
+        for (int button = 0; button < 8; button++) {
+            if (report.buttons & (1 << button)) now.push_back("Button" + std::to_string(button + 1));
+        }
+
+        current_mouse.clear();
+        for (const std::string &what : now) {
+            if (!current_mouse.empty()) current_mouse += "+";
+            current_mouse += what;
+            bool seen = false;
+            for (const std::string &before : mouse_seen) {
+                seen |= before == what;
+            }
+            if (!seen) mouse_seen.push_back(what);
+        }
+        if (current_mouse.empty()) current_mouse = "-";
+    }
+
     TestDriver                                        driver;
+    std::vector<std::string>                          extra_stream;
+    std::vector<std::string>                          mouse_seen;
+    std::string                                       current_extra = "-";
+    std::string                                       current_mouse = "-";
     std::map<std::string, std::unique_ptr<KeymapKey>> keys;
     std::string                                       allowed_violation;
     uint8_t                                           previous[KEYBOARD_REPORT_KEYS] = {0};

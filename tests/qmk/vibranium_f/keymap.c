@@ -24,6 +24,30 @@
 
 #include "../../../keymap.c"
 
+// Hand Swap needs a table from the keyboard, and the test keyboard has none.
+// The forty keys sit in the matrix in the order of the layout macro above, so
+// the mirror image is worked out per row of the real board: twelve keys, twelve
+// keys, ten keys, six thumbs.
+#define VIB_MIRROR(i) ((i) < 12 ? 11 - (i) : (i) < 24 ? 35 - (i) : (i) < 34 ? 57 - (i) : 73 - (i))
+#define VIB_SWAP(i) {VIB_MIRROR(i) % 10, VIB_MIRROR(i) / 10}  // keypos_t is {col, row}
+#define VIB_SWAP_ROW(i) {VIB_SWAP(i), VIB_SWAP(i + 1), VIB_SWAP(i + 2), VIB_SWAP(i + 3), VIB_SWAP(i + 4), VIB_SWAP(i + 5), VIB_SWAP(i + 6), VIB_SWAP(i + 7), VIB_SWAP(i + 8), VIB_SWAP(i + 9)}
+
+const keypos_t PROGMEM hand_swap_config[MATRIX_ROWS][MATRIX_COLS] = {VIB_SWAP_ROW(0), VIB_SWAP_ROW(10), VIB_SWAP_ROW(20), VIB_SWAP_ROW(30)};
+
+// Boot. On the test platform the jump to the bootloader is an empty function,
+// so the keyboard carries on; this counts how often it was asked for. QMK
+// calls shutdown_kb() on the way, and nothing else here defines it.
+static uint8_t vib_boot_count = 0;
+
+bool shutdown_kb(bool jump_to_bootloader) {
+    vib_boot_count += jump_to_bootloader;
+    return shutdown_user(jump_to_bootloader);
+}
+
+uint8_t vib_boots(void) {
+    return vib_boot_count;
+}
+
 // ---- What the C++ side needs from inside this translation unit ----------------
 
 // The base-layer keys by the names the simulator's case files use. The macros
@@ -41,8 +65,9 @@ static const struct {
     {"Space", SPC_SYM},    {"Repeat", REP_NAV},    {"Bspc", KC_BSPC},
     {"CapsWord", CW_TOGG}, {"Period", P_DOT_SLSH}, {"Comma", P_COMM_QUES},
     {"Apostrophe", P_QUOT_DQUO}, {"Esc", KC_ESC},  {"Enter", KC_ENT},
-    // The extra columns. "Sys" is the left one of the two.
-    {"Lang", LANG},        {"Tab", KC_TAB},        {"Sys", SYS},
+    // The extra columns. "Sys" is the left one of the two and "SysRight" the
+    // other: the fixture takes the second key that holds SYS for that name.
+    {"Lang", LANG},        {"Tab", KC_TAB},        {"Sys", SYS},     {"SysRight", SYS},
 };
 
 uint16_t vib_keycode(const char *name) {
@@ -69,6 +94,9 @@ void vib_reset(void) {
     hd_switching          = false;
     set_last_keycode(KC_NO);  // QMK's own history, which Alt Repeat reads
     caps_word_off();
+    combo_enable();           // Sys + F switches the chords off
+    swap_hands_off();         // Sys + More swaps the hands
+    vib_boot_count = 0;
     if (get_highest_layer(default_layer_state) != _BASE) {
         default_layer_set((layer_state_t)1 << _BASE);
     }
@@ -97,4 +125,24 @@ void vib_default_layer(const char *name) {
 
 bool vib_layer_on(const char *name) {
     return layer_state_is(vib_layer(name));
+}
+
+bool vib_default_layer_is(const char *name) {
+    return get_highest_layer(default_layer_state) == vib_layer(name);
+}
+
+bool vib_combos_on(void) {
+    return is_combo_enabled();
+}
+
+bool vib_hands_swapped(void) {
+    return is_swap_hands_on();
+}
+
+void vib_swap_hands(bool on) {
+    if (on) {
+        swap_hands_on();
+    } else {
+        swap_hands_off();
+    }
 }
