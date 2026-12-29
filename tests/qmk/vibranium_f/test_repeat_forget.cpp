@@ -158,7 +158,8 @@ void PrintTo(const Blocker &blocker, std::ostream *os) {
 
 // Keys that do something on the host, or change what the keyboard is, and
 // that Repeat has never replayed. The dead position is Sym + Enter, which
-// sends nothing at all.
+// sends nothing at all. The Mouse toggle was the eleventh until MOUSE v1.1;
+// it is no action any more, and test_mouse_repeat.cpp has it.
 const Blocker blockers[] = {
     {"enter", "BASE", "Enter"},
     {"escape", "BASE", "Esc"},
@@ -169,7 +170,6 @@ const Blocker blockers[] = {
     {"mute", "SYS", "s"},
     {"play", "SYS", "a"},
     {"the_compose_key", "SYS", "v"},
-    {"the_mouse_toggle", "SYS", "j"},
     {"a_dead_position", "SYM", "Enter"},
 };
 
@@ -180,16 +180,13 @@ class Forgets : public RepeatForget, public testing::WithParamInterface<std::tup
         press(b.layer, b.key);
     }
 
-    // Leave the keyboard and the host model as they were found: the Compose
-    // key has opened a sequence, and the toggle has left the Mouse layer on.
+    // Leave the host model as it was found: the Compose key has opened a
+    // sequence.
     void tidy() {
         const std::string name = std::get<0>(GetParam()).name;
         if (name == "the_compose_key") {
             settled("Apostrophe");
             settled("a");
-        } else if (name == "the_mouse_toggle") {
-            sys("j");
-            EXPECT_FALSE(vib_layer_on("MOUSE"));
         }
     }
 };

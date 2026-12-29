@@ -392,13 +392,17 @@ an underscore, and so is its Repeat.
 
 **Repeat never reaches back.** It holds the last thing you did, or nothing. A
 key it cannot replay makes it forget: Enter, Esc, a function key other than
-`F3`, a media key, anything on the Sys layer, a dead position. So Nav+`H`,
-Enter, Repeat deletes once, and Repeat then stays silent until the next key it
-does remember. What is not an action leaves the memory alone: a modifier, a
-layer that is held or one-shot (Nav, Sym, Num, Sys, a tapped Lang), Caps Word,
-an adaptive key with nothing to act on, Repeat itself and Reverse. The rule is
-written that way round on purpose (`hd_repeat_keeps`): a key added to a layer
-later is either remembered or makes Repeat silent, never skipped.
+`F3`, a media key, a command of the Sys layer, a dead position, and every
+pointer movement, scroll and click of the Mouse layer. So Nav+`H`, Enter,
+Repeat deletes once, and Repeat then stays silent until the next key it does
+remember; and a click is never clicked again by the thumb. What is not an
+action leaves the memory alone: a modifier, a layer that is held or one-shot
+(Nav, Sym, Num, Sys, a tapped Lang), Caps Word, an adaptive key with nothing
+to act on, Repeat itself and Reverse — and getting into the Mouse layer,
+getting out of it and its precision thumb, so a visit to Mouse in which
+nothing is moved or clicked leaves Repeat what it had. The rule is written
+that way round on purpose (`hd_repeat_keeps`): a key added to a layer later is
+either remembered or makes Repeat silent, never skipped.
 
 It repeats commands the same way: a movement with the Shift or Ctrl that was
 held with it, so a selection made on Nav is extended by Repeat after everything
@@ -867,7 +871,8 @@ change shows up as a failing test.
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_mouse_precision.cpp` | the precision thumb of the Mouse layer: a tap that does nothing, both default layers, the step of 1 report by report on all four axes, changing speed during a movement, a drag in eight directions and every order of letting go, and leaving the layer with the thumb down |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
-| `test_repeat_forget.cpp` | Repeat after a key it cannot replay: eleven such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |
+| `test_repeat_forget.cpp` | Repeat after a key it cannot replay: ten such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |
+| `test_mouse_repeat.cpp` | Repeat and Reverse Repeat around the Mouse layer: every pointer, wheel and button key after seven kinds of remembered thing, the memory looked at directly with the layer still on, a visit with nothing moved or clicked in five variations, and the Alt Repeat of the QWERTY route |
 | `test_num.cpp` | the Num layer: all thirty keys under both holds and with every combination of modifiers, the layer order, Repeat and Reverse Repeat after every key, the adaptive keys after every key, Caps Word, numbers typed at speed, and what a hurried hold does |
 | `test_shift_starter.cpp` | a symbol typed with Shift and a key of Num or Sym, or as a Caps Word underscore, gets the rules of the character it is: every such key with each adaptive key, with the Shift let go or still down |
 

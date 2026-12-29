@@ -806,12 +806,14 @@ static uint16_t hd_repeat_normalize_key(uint16_t keycode) {
         case C_BSPC: case C_DEL:
         case UNDO: case REDO: case CUT: case COPY: case PASTE: case SAVE: case FIND:
         case PREVT: case NEXTT: case ALT_TAB: case ALT_STAB:
-        case MS_LEFT: case MS_RGHT: case MS_UP: case MS_DOWN:
-        case MS_WHLL: case MS_WHLR: case MS_WHLU: case MS_WHLD:
-        case MS_BTN1: case MS_BTN2: case MS_BTN3:
             return keycode;
     }
 
+    // The keys of the Mouse layer are not here, and that is on purpose. A
+    // pointer movement, a scroll or a click is an action Repeat does not
+    // replay: it blanks the memory like Enter does (hd_repeat_keeps), so a
+    // click is never repeated by the thumb, and the edit from before the
+    // visit to Mouse cannot come back after it.
     return KC_NO;
 }
 
@@ -1269,9 +1271,16 @@ static bool hd_rev_keeps(uint16_t keycode, keyrecord_t *record) {
 // the adaptive keys, which write the memory themselves when they type
 // something and have done nothing when they do not.
 //
-// Everything else counts, also what sends nothing to the host: a layer
-// toggle, the default-layer switch, a dead position. A key added to a layer
-// later is therefore safe without being listed anywhere: it is remembered if
+// Nor the two keys of the Mouse layer that are not pointer, wheel or button:
+// its toggle, which is a layer, and its precision thumb, which is a speed.
+// A visit to Mouse in which nothing is moved, scrolled or clicked therefore
+// leaves Repeat what it had. (Until MOUSE v1.1 the toggle counted, and
+// getting into Mouse was enough to blank the memory.) Like Caps Word and the
+// tapped Lang they do close Reverse Repeat: hd_rev_keeps does not know them.
+//
+// Everything else counts, also what sends nothing to the host: the
+// default-layer switch, a dead position. A key added to a layer later is
+// therefore safe without being listed anywhere: it is remembered if
 // hd_repeat_normalize_key knows it, and makes Repeat silent if not.
 static bool hd_repeat_keeps(uint16_t keycode, keyrecord_t *record) {
     if (hd_rev_keeps(keycode, record) || hd_is_adaptive_key(keycode)) {
@@ -1280,6 +1289,8 @@ static bool hd_repeat_keeps(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case CW_TOGG:
         case QK_ONE_SHOT_LAYER ... QK_ONE_SHOT_LAYER_MAX:
+        case MOUSE_TG:
+        case MS_ACL0:
             return true;
     }
     return false;
