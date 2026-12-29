@@ -714,10 +714,15 @@ pinky, to hold for a drag: the other three fingers then reach every direction.
 A tap of `H` clicks too. QMK keeps no count of the two, so with both down,
 letting either go releases the button.
 
-**Speed** is QMK's accelerated mode with its default settings; the keymap sets
-none. The pointer moves 8 when a direction goes down and then every 20 ms,
-growing over 30 steps to 80 at a time, which it reaches after 0.6 s. The wheel
-turns one notch, then one every 80 ms for the first three quarters of a
+**Speed** is QMK's accelerated mode with its default settings but for one, on
+trial: the pointer's top speed is 8 where QMK has 10 (`MOUSEKEY_MAX_SPEED` in
+`config.h`), because long holds of a direction felt too fast. The pointer
+moves 8 when a direction goes down and then every 20 ms, growing over 30 steps
+to 64 at a time, which it reaches after 0.6 s; at 10 the top was 80. The ramp
+keeps its length, so it is gentler all the way: a second of travel is 2138
+where it was 2678, a quarter of a second 169 where it was 212, and a short tap
+14 where it was 15. The first step and the timing are untouched, and so is the
+wheel: one notch, then one every 80 ms for the first three quarters of a
 second, growing to 8 at a time after 3.2 s. `tests/qmk` has both ramps report
 by report.
 

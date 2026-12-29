@@ -3,11 +3,13 @@
 // one was sent at.
 //
 // The numbers are QMK's Mouse Keys in its default "accelerated" mode with
-// the settings this keymap builds with:
+// the settings this keymap builds with. They are QMK's defaults but for the
+// pointer's top speed, which config.h has at 8 instead of 10 (MOUSE design
+// v1.1, on trial):
 //
 //   pointer  a step of 8 when the key goes down, the next one 10 ms later,
 //            then one every 20 ms, growing over 30 of them to 8 x the top
-//            speed
+//            speed: 64 a step, where the default's 10 gave 80
 //   wheel    a notch when the key goes down, the next one 10 ms later, then
 //            one every 80 ms, growing over 40 of them to 8 notches at a time
 //
@@ -62,13 +64,13 @@ class MouseSpeed : public Mouse {
 // The settings
 // ---------------------------------------------------------------------------
 
-// What the build was made with. QMK's defaults, all of them: the keymap sets
-// none, and neither does the keyboard.
+// What the build was made with. QMK's defaults but for one: the pointer's
+// top speed is 8, from config.h, where QMK has 10. The keyboard sets none.
 TEST_F(MouseSpeed, the_settings_are_these) {
     EXPECT_EQ(MOUSEKEY_MOVE_DELTA, 8);
     EXPECT_EQ(MOUSEKEY_DELAY, 10);
     EXPECT_EQ(MOUSEKEY_INTERVAL, 20);
-    EXPECT_EQ(MOUSEKEY_MAX_SPEED, 10);
+    EXPECT_EQ(MOUSEKEY_MAX_SPEED, 8);
     EXPECT_EQ(MOUSEKEY_TIME_TO_MAX, 30);
 
     EXPECT_EQ(MOUSEKEY_WHEEL_DELTA, 1);
@@ -135,14 +137,14 @@ TEST_P(MousePointer, ramps_from_the_first_step_to_the_top_speed) {
     down(way.key, 1000);
     up(way.key, 300);
 
-    EXPECT_EQ(steps(way.axis), signed_steps("8 2 5 8 10 13 16 18 21 24 26 29 32 34 37 40 42 45 48 50 53 56 58 61 64 66 69 72 74 77"
-                                            " 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80",
+    EXPECT_EQ(steps(way.axis), signed_steps("8 2 4 6 8 10 12 14 17 19 21 23 25 27 29 32 34 36 38 40 42 44 46 49 51 53 55 57 59 61"
+                                            " 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64 64",
                                             way.sign))
         << trace();
     EXPECT_EQ(gaps(way.axis), "11 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21"
                               " 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21")
         << trace();
-    EXPECT_EQ(travelled(way.axis), way.sign * 2678) << trace();
+    EXPECT_EQ(travelled(way.axis), way.sign * 2138) << trace();
 
     // The ramp as mouse.hpp works it out from the settings, for the tests
     // that only need "the ordinary speed": the same numbers.
@@ -160,17 +162,18 @@ TEST_P(MousePointer, ramps_from_the_first_step_to_the_top_speed) {
 INSTANTIATE_TEST_SUITE_P(Each, MousePointer, testing::ValuesIn(pointer_ways), way_name);
 
 // How far a hold of a given length goes. The first rows are the short
-// corrections, the last ones the long crossings.
+// corrections, the last ones the long crossings. With QMK's top speed of 10
+// the same rows were 8, 15, 46, 212, 800, 2678 and 6438.
 TEST_F(MouseSpeed, how_far_the_pointer_goes_for_how_long_a_hold) {
     mouse_on();
 
     EXPECT_EQ(hold(kRight, 5, 'x'), 8) << trace();
-    EXPECT_EQ(hold(kRight, 40, 'x'), 15) << trace();
-    EXPECT_EQ(hold(kRight, 100, 'x'), 46) << trace();
-    EXPECT_EQ(hold(kRight, 250, 'x'), 212) << trace();
-    EXPECT_EQ(hold(kRight, 500, 'x'), 800) << trace();
-    EXPECT_EQ(hold(kRight, 1000, 'x'), 2678) << trace();
-    EXPECT_EQ(hold(kRight, 2000, 'x'), 6438) << trace();
+    EXPECT_EQ(hold(kRight, 40, 'x'), 14) << trace();
+    EXPECT_EQ(hold(kRight, 100, 'x'), 38) << trace();
+    EXPECT_EQ(hold(kRight, 250, 'x'), 169) << trace();
+    EXPECT_EQ(hold(kRight, 500, 'x'), 637) << trace();
+    EXPECT_EQ(hold(kRight, 1000, 'x'), 2138) << trace();
+    EXPECT_EQ(hold(kRight, 2000, 'x'), 5146) << trace();
 
     mouse_off();
     expect_at_rest();
@@ -189,7 +192,7 @@ TEST_F(MouseSpeed, the_pointer_is_at_its_top_speed_after_this_long) {
         if (m.x == 0) continue;
         if (index == 0) start = m.at;
         index++;
-        if (m.x == 80) {
+        if (m.x == 64) {
             top = m.at;
             break;
         }
@@ -212,7 +215,7 @@ TEST_F(MouseSpeed, the_pointer_stops_on_release_and_the_ramp_starts_again) {
     forget();
     down(kRight, 60);
     up(kRight, 300);
-    EXPECT_EQ(steps('x'), "8 2 5 8") << trace();
+    EXPECT_EQ(steps('x'), "8 2 4 6") << trace();
 
     mouse_off();
     expect_at_rest();
@@ -220,10 +223,10 @@ TEST_F(MouseSpeed, the_pointer_stops_on_release_and_the_ramp_starts_again) {
 
 // Two directions at once: each axis gets the step divided by the square root
 // of two, so the diagonal is no faster than a straight line. The second key
-// does not start the ramp again: 18 is the 26 the ramp had reached, shared.
+// does not start the ramp again: 15 is the 21 the ramp had reached, shared.
 //
 // The one report that is not shared is the one the second key sends as it
-// goes down. It carries the speed reached so far along the new axis, 24, and
+// goes down. It carries the speed reached so far along the new axis, 19, and
 // along the old one that key's first step again, 8.
 TEST_F(MouseSpeed, a_diagonal_shares_the_step_between_the_axes) {
     mouse_on();
@@ -231,15 +234,15 @@ TEST_F(MouseSpeed, a_diagonal_shares_the_step_between_the_axes) {
     forget();
     down(kDown, 200);
 
-    EXPECT_EQ(steps('x'), "8 18 21 23 24 26 28 30 32 34") << trace();
-    EXPECT_EQ(steps('y'), "24 18 21 23 24 26 28 30 32 34") << trace();
+    EXPECT_EQ(steps('x'), "8 15 16 18 19 21 23 24 25 27") << trace();
+    EXPECT_EQ(steps('y'), "19 15 16 18 19 21 23 24 25 27") << trace();
 
     // One of the two let go: the other carries on up the same ramp.
     up(kDown, 1);
     forget();
     idle_for(60);
     EXPECT_EQ(steps('y'), "") << trace();
-    EXPECT_EQ(steps('x'), "50 53") << trace();
+    EXPECT_EQ(steps('x'), "40 42") << trace();
 
     up(kRight, 300);
     expect_still();
