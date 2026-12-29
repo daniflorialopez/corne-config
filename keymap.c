@@ -1854,8 +1854,9 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
     return true;
 }
-// Only _BASE, _NAV, _SYM and _SYS carry ASCII art below; open layers.html in
-// this folder for a drawn diagram of all eight layers, in physical column order.
+// Only _BASE, _NAV, _SYM, _SYS and _MOUSE carry ASCII art below; open
+// layers.html in this folder for a drawn diagram of all eight layers, in
+// physical column order.
 //
 // Reading the arrays: rows 0 and 1 run  L[pinky ring mid index inner extra]
 // then R[extra inner index mid ring pinky];  row 2 drops the extra keys;
@@ -2001,12 +2002,32 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
 
     /*
-     * Layer 6 — Mouse / scroll
+     * Layer 6 — Mouse / scroll    (Sys + J; J leaves)                  MOUSE v1.1
+     *
+     *   ....   ....   ....   ....   Leave   ||   Wh↑    Wh←     ↑     Wh→    ....
+     *   ....   ....   ....   ....   ....    ||   Wh↓     ←      ↓      →     Left
+     *   ....   ....   ....   ....   ....    ||   ....   Left   Right  Middle ....
+     *
+     *   extra cols: transparent
+     *   thumbs: all six transparent
+     *
+     * .... is transparent: the key of the layer beneath, so the left hand
+     * types and its home-row modifiers go with a click.
+     *
+     * The right hand is laid out like _NAV: the pointer where the arrows are,
+     * the wheel where Page Up, Page Down, Home and End are. Until MOUSE v1.1
+     * the pointer was one column further in (Magic A E I), with up and down
+     * the other way round, and the wheel was Enter Esc Period over O.
+     *
+     * Left is there twice, and both are the same button (MS_BTN1). U is for
+     * clicks. H is for a drag: with the pinky holding it, the other three
+     * fingers reach every direction. QMK keeps no count of the two, so with
+     * both down, letting either go releases the button.
      */
     [_MOUSE] = LAYOUT_split_3x5_3_ex2(
-        _______, _______, _______, _______, MOUSE_TG, _______,      _______, MS_WHLL, MS_WHLU, MS_WHLR, _______, _______,
-        _______, _______, _______, _______, _______, _______,      _______, MS_LEFT, MS_DOWN, MS_UP,   MS_RGHT, MS_BTN2,
-        _______, _______, _______, _______, _______,               _______, MS_BTN1, MS_WHLD, MS_BTN3, _______,
+        _______, _______, _______, _______, MOUSE_TG, _______,      _______, MS_WHLU, MS_WHLL, MS_UP,   MS_WHLR, _______,
+        _______, _______, _______, _______, _______, _______,      _______, MS_WHLD, MS_LEFT, MS_DOWN, MS_RGHT, MS_BTN1,
+        _______, _______, _______, _______, _______,               _______, MS_BTN1, MS_BTN2, MS_BTN3, _______,
                                       _______, _______, _______,  _______, _______, _______
     ),
     /*

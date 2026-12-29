@@ -9,7 +9,9 @@
 //     when the layer is left ends when its own key comes up, once, and types
 //     nothing;
 //   - buttons, alone, together and with a modifier of the left hand; two
-//     directions at once; the chords with the layer on.
+//     directions at once; the chords with the layer on;
+//   - the left button on its two keys, U to click and H to hold: a drag from
+//     H in all eight directions, and what the two do when they overlap.
 //
 // How fast the pointer and the wheel go is in test_mouse_speed.cpp. Mouse
 // with a Sys key held over it, and Mouse against the Sys lock, are in
@@ -314,6 +316,106 @@ TEST_F(Mouse, a_modifier_of_the_left_hand_goes_with_a_click) {
 
     EXPECT_EQ(reports(), "Alt | - | Ctrl | - | Gui | - | Shift | -") << trace();
     EXPECT_EQ(buttons(), "Button1 | - | Button1 | - | Button1 | - | Button1 | -") << trace();
+
+    mouse_off();
+    expect_at_rest();
+}
+
+// ---------------------------------------------------------------------------
+// The left button, twice
+// ---------------------------------------------------------------------------
+
+// H is the left button as well: a tap of it clicks, like U.
+TEST_F(Mouse, a_tap_of_h_clicks_like_u) {
+    mouse_on();
+    settled(kDrag);
+    settled(kClick);
+
+    EXPECT_EQ(buttons(), "Button1 | - | Button1 | -") << trace();
+    EXPECT_EQ(reports(), "") << trace();
+
+    mouse_off();
+    expect_at_rest();
+}
+
+// What H is there for: the pinky holds the button and the other three
+// fingers reach all eight directions. The button stays down from the first
+// to the last of them, and comes up once.
+TEST_F(Mouse, a_drag_from_h_reaches_all_eight_directions) {
+    mouse_on();
+    down(kDrag, 100);
+
+    const std::pair<const char *, const char *> ways[] = {
+        {kRight, nullptr}, {kRight, kDown}, {kDown, nullptr}, {kDown, kLeft}, {kLeft, nullptr}, {kLeft, kUp}, {kUp, nullptr}, {kUp, kRight},
+    };
+    for (const auto &way : ways) {
+        const int x = travelled('x'), y = travelled('y');
+        down(way.first, 20);
+        if (way.second) down(way.second, 20);
+        idle_for(150);
+        EXPECT_NE(last_mouse().find("Button1"), std::string::npos) << way.first << "\n" << trace();
+        up(way.first, 20);
+        if (way.second) up(way.second, 20);
+        EXPECT_TRUE(travelled('x') != x || travelled('y') != y) << way.first << ": the pointer did not move\n" << trace();
+        expect_still(100);
+    }
+    up(kDrag, 300);
+
+    EXPECT_EQ(buttons(), "Button1 | -") << trace();
+    EXPECT_EQ(mouse(), "Button1 Right Down Left Up") << trace();
+    EXPECT_EQ(reports(), "") << trace();
+
+    mouse_off();
+    expect_at_rest();
+}
+
+// U and H are ONE button, and QMK keeps no count of the keys that hold it.
+// With both down, letting either go releases the button although the other
+// is still held; the design note accepts that. The key still held does
+// nothing more when it comes up.
+TEST_F(Mouse, u_and_h_overlapping_share_one_button) {
+    mouse_on();
+    for (const auto &order : {std::make_pair(kClick, kDrag), std::make_pair(kDrag, kClick)}) {
+        forget();
+        down(order.first, 100);
+        down(order.second, 100);
+        EXPECT_EQ(last_mouse(), "Button1") << trace();
+
+        up(order.first, 100);
+        EXPECT_EQ(last_mouse(), "-") << order.first << " let go first: the button is still down\n" << trace();
+        up(order.second, 300);
+        EXPECT_EQ(buttons(), "Button1 | -") << trace();
+
+        forget();
+        down(order.first, 100);
+        down(order.second, 100);
+        up(order.second, 100);
+        EXPECT_EQ(last_mouse(), "-") << order.second << " let go first: the button is still down\n" << trace();
+        up(order.first, 300);
+        EXPECT_EQ(buttons(), "Button1 | -") << trace();
+    }
+
+    mouse_off();
+    expect_at_rest();
+}
+
+// The same during a drag: H held, a click of U in the middle of it. The
+// click's release ends the drag. Pressing U again takes the button back.
+TEST_F(Mouse, a_click_of_u_during_a_drag_from_h_ends_the_drag) {
+    mouse_on();
+    down(kDrag, 100);
+    down(kRight, 100);
+    settled(kClick);
+    EXPECT_EQ(last_mouse(), "Right") << trace();
+
+    down(kClick, 100);
+    EXPECT_EQ(last_mouse(), "Right+Button1") << trace();
+    up(kRight, 50);
+    up(kClick, 50);
+    up(kDrag, 300);
+
+    EXPECT_EQ(buttons(), "Button1 | - | Button1 | -") << trace();
+    expect_still();
 
     mouse_off();
     expect_at_rest();

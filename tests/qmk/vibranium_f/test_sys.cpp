@@ -485,9 +485,9 @@ void PrintTo(const Pointer &pointer, std::ostream *os) {
 }
 
 const Pointer pointers[] = {
-    {"Enter", "WheelLeft"}, {"Esc", "WheelUp"}, {"Period", "WheelRight"},
-    {"Magic", "Left"},      {"a", "Down"},      {"e", "Up"},      {"i", "Right"},  {"h", "Button2"},
-    {"u", "Button1"},       {"o", "WheelDown"}, {"y", "Button3"},
+    {"Enter", "WheelUp"},   {"Esc", "WheelLeft"}, {"Period", "Up"},   {"Comma", "WheelRight"},
+    {"Magic", "WheelDown"}, {"a", "Left"},        {"e", "Down"},      {"i", "Right"},  {"h", "Button1"},
+    {"u", "Button1"},       {"o", "Button2"},     {"y", "Button3"},
 };
 
 class MouseKey : public Sys, public testing::WithParamInterface<std::tuple<Pointer, const char *>> {};
@@ -523,7 +523,9 @@ std::string pointer_name(const testing::TestParamInfo<std::tuple<Pointer, const 
 INSTANTIATE_TEST_SUITE_P(Each, MouseKey, testing::Combine(testing::ValuesIn(pointers), testing::Values("", "Sys", "SysRight")), pointer_name);
 
 // Where Mouse has nothing of its own, Sys shows through a Sys key held over
-// it: the left hand, and the positions Mouse leaves open on the right.
+// it: the left hand, and the positions Mouse leaves open on the right. Comma
+// was one of those until MOUSE v1.1 and is pressed here still: it scrolls
+// right now, Sys key or no Sys key.
 TEST_F(Sys, with_mouse_on_a_sys_key_still_reaches_what_mouse_leaves_open) {
     mouse_on();
     for (const char *hold : holds) {
@@ -540,29 +542,30 @@ TEST_F(Sys, with_mouse_on_a_sys_key_still_reaches_what_mouse_leaves_open) {
 
     EXPECT_EQ(extras(), "Vol+ | - | Vol+ | -") << trace();
     EXPECT_EQ(reports(), "NumLk | - | PrtSc | - | NumLk | - | PrtSc | -") << trace();
-    EXPECT_EQ(mouse(), "") << trace();
+    EXPECT_EQ(mouse(), "WheelRight") << trace();
     EXPECT_EQ(text(), "") << trace();
 
     settled("j");
     expect_at_rest();
 }
 
-// The row of the design note, in one piece: Mouse on and a Sys key held. P is
-// still Print Screen, Enter scrolls left, Magic A E I move the pointer, H is
-// the right button, and none of the playback keys beneath them is sent.
+// The row of the design notes, in one piece: Mouse on and a Sys key held. P is
+// still Print Screen. Enter and Magic scroll, A E I move the pointer, H holds
+// the left button and O is the right one (MOUSE v1.1), and none of the
+// playback keys beneath them is sent.
 TEST_F(Sys, with_mouse_on_and_sys_held_playback_does_not_show_through) {
     mouse_on();
     for (const char *hold : holds) {
         forget();
         down(hold, 300);
-        for (const char *name : {"p", "Enter", "Magic", "a", "e", "i", "h"}) {
+        for (const char *name : {"p", "Enter", "Magic", "a", "e", "i", "h", "o"}) {
             down(name, 200);
             up(name, 300);
         }
         up(hold, 300);
 
         EXPECT_EQ(reports(), "PrtSc | -") << hold << "\n" << trace();
-        EXPECT_EQ(mouse(), "WheelLeft Left Down Up Right Button2") << hold << "\n" << trace();
+        EXPECT_EQ(mouse(), "WheelUp WheelDown Left Down Right Button1 Button2") << hold << "\n" << trace();
         EXPECT_EQ(extras(), "") << hold << "\n" << trace();
         EXPECT_EQ(text(), "") << hold << "\n" << trace();
     }

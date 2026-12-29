@@ -28,23 +28,26 @@ inline void PrintTo(const Place &place, std::ostream *os) {
     *os << place.name;
 }
 
-// The right hand with Mouse on, inner column to pinky.
+// The right hand with Mouse on, inner column to pinky: the table of the MOUSE
+// design v1.1. The pointer is where Nav has its arrows, the wheel where Nav
+// has Page Up, Page Down, Home and End.
 const Place places[] = {
-    {"Enter", "WheelLeft"}, {"Esc", "WheelUp"}, {"Period", "WheelRight"}, {"Comma", ""},      {"Apostrophe", ""},
-    {"Magic", "Left"},      {"a", "Down"},      {"e", "Up"},              {"i", "Right"},     {"h", "Button2"},
-    {"More", ""},           {"u", "Button1"},   {"o", "WheelDown"},       {"y", "Button3"},   {"b", ""},
+    {"Enter", "WheelUp"},   {"Esc", "WheelLeft"}, {"Period", "Up"},   {"Comma", "WheelRight"}, {"Apostrophe", ""},
+    {"Magic", "WheelDown"}, {"a", "Left"},        {"e", "Down"},      {"i", "Right"},          {"h", "Button1"},
+    {"More", ""},           {"u", "Button1"},     {"o", "Button2"},   {"y", "Button3"},        {"b", ""},
 };
 
-const char *const kLeft       = "Magic";
-const char *const kDown       = "a";
-const char *const kUp         = "e";
+const char *const kLeft       = "a";
+const char *const kDown       = "e";
+const char *const kUp         = "Period";
 const char *const kRight      = "i";
-const char *const kWheelUp    = "Esc";
-const char *const kWheelDown  = "o";
-const char *const kWheelLeft  = "Enter";
-const char *const kWheelRight = "Period";
-const char *const kClick      = "u";  // the left button
-const char *const kRightClick = "h";
+const char *const kWheelUp    = "Enter";
+const char *const kWheelDown  = "Magic";
+const char *const kWheelLeft  = "Esc";
+const char *const kWheelRight = "Comma";
+const char *const kClick      = "u";  // the left button, for clicks
+const char *const kDrag       = "h";  // the left button again, to hold
+const char *const kRightClick = "o";
 const char *const kMiddle     = "y";
 
 // Everything else passes through to the layer beneath. J is the way out and
@@ -62,7 +65,7 @@ const char *const open_elsewhere[] = {
 
 // How many of the forty positions the layer assigns: the ones above that do
 // something, and J.
-const int kAssigned = 12;
+const int kAssigned = 13;
 
 inline std::vector<Place> assigned_places() {
     std::vector<Place> out;

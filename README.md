@@ -652,6 +652,46 @@ default back. If a hold straight after an adaptive key turns out to be wanted
 sooner than 150 ms, `get_flow_tap_term()` is where a shorter term for this one
 case would go, leaving the 150 ms after letters alone.
 
+## The Mouse layer
+
+Pointer, wheel and buttons under the right hand, for when a hand should not
+leave the keyboard. It is laid out like Nav: the pointer where Nav has its
+arrows, the wheel where Nav has Page Up, Page Down, Home and End.
+
+| | inner | index | middle | ring | pinky |
+|---|---|---|---|---|---|
+| top | scroll up | scroll left | pointer up | scroll right | · |
+| home | scroll down | pointer left | pointer down | pointer right | left button |
+| bottom | · | left button | right button | middle button | · |
+
+Everything else passes through to the layer beneath: the left hand with its
+home-row modifiers, so Shift- and Ctrl-click work, and the extra columns. The
+chords of the right hand are made of positions the layer has taken, so they
+are off while it is on; `T+K` still gives `q`.
+
+**In and out.** Sys + `J` from either default layer, and `J` alone to leave.
+It is a toggle, not a hold: you are usually in it for a while.
+
+**Release on key-up.** A button, a movement or a scroll that is still held
+when the layer is left ends when its own key comes up, once, and the key types
+nothing. QMK remembers what a key was pressed as; no strict layer-release
+option is set that would cut it short.
+
+**The thumbs** all pass through: Space, Backspace, Repeat and the Nav, Sym and
+Num holds are what they are without the layer.
+
+**Two left buttons.** `U` is for clicks. `H` is the same button under the
+pinky, to hold for a drag: the other three fingers then reach every direction.
+A tap of `H` clicks too. QMK keeps no count of the two, so with both down,
+letting either go releases the button.
+
+**Speed** is QMK's accelerated mode with its default settings; the keymap sets
+none. The pointer moves 8 when a direction goes down and then every 20 ms,
+growing over 30 steps to 80 at a time, which it reaches after 0.6 s. The wheel
+turns one notch, then one every 80 ms for the first three quarters of a
+second, growing to 8 at a time after 3.2 s. `tests/qmk` has both ramps report
+by report.
+
 ## No Calm Mode, and why
 
 Calm Mode was a toggle that silenced some of Magic. It is gone, along with

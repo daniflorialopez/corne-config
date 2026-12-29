@@ -395,8 +395,9 @@ TEST_F(Num, lang_wins_over_num_for_one_key) {
 }
 
 // Mouse lies above Num. With the mode on, the right hand is mouse keys but
-// for the four positions Mouse leaves empty; the left hand is untouched.
-TEST_F(Num, mouse_mode_leaves_four_keys_of_the_right_hand) {
+// for the three positions Mouse leaves empty; the left hand is untouched.
+// (Four until MOUSE v1.1: Comma, the 9, scrolls right now.)
+TEST_F(Num, mouse_mode_leaves_three_keys_of_the_right_hand) {
     down("Sys", 30);
     tap("j");  // Mouse on
     up("Sys", 30);
@@ -408,7 +409,7 @@ TEST_F(Num, mouse_mode_leaves_four_keys_of_the_right_hand) {
     settled("g");
     up("r", 300);
 
-    EXPECT_EQ(chords(), "9 Minus . 0 F1 F4") << trace();
+    EXPECT_EQ(chords(), "Minus . 0 F1 F4") << trace();
 
     tap("j");  // Mouse off
     EXPECT_FALSE(vib_layer_on("MOUSE"));
