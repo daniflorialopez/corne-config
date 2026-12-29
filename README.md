@@ -807,6 +807,9 @@ change shows up as a failing test.
 | `test_sys.cpp` | the Sys and Mouse layers: every position under both Sys keys and in both release orders, as key, consumer and mouse reports; the default layer, the chords switch, Boot, Mouse with a Sys key held over it, the layer order, and Repeat after a command |
 | `test_sys_lock.cpp` | the Sys lock: the gesture and where its line is to the millisecond, everything that must not lock, every position locked against the same position held, Boot by the lock alone and with a Sys key, what ends the lock, and Repeat, Reverse Repeat, the adaptive keys and Caps Word around it |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
+| `mouse.hpp` | the Mouse layer's layout, written down once for its tests, and how they get into the layer and out |
+| `test_mouse.cpp` | the Mouse layer: every position from both default layers, the ones it leaves open against the same key without the layer, in and out by Sys + J, release on key-up across the exit, buttons, chords |
+| `test_mouse_speed.cpp` | how fast the pointer and the wheel go: every report of a held key with its size and its millisecond, in all eight directions, and how far a hold of a given length gets |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
 | `test_repeat_forget.cpp` | Repeat after a key it cannot replay: eleven such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |

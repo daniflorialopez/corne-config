@@ -155,3 +155,39 @@ void vib_swap_hands(bool on) {
         swap_hands_off();
     }
 }
+
+// Repeat's memory, read without tapping Repeat: the key it would send and the
+// modifiers with it, whether it holds a Compose character instead, and whether
+// Reverse Repeat has a command to reverse.
+uint16_t vib_repeat_key(void) {
+    return hd_repeat_last;
+}
+
+uint8_t vib_repeat_mods(void) {
+    return hd_repeat_mods;
+}
+
+bool vib_repeat_compose(void) {
+    return hd_repeat_seq != NULL;
+}
+
+bool vib_reverse_open(void) {
+    return hd_rev_ok;
+}
+
+// QMK's own history, which the Alt Repeat of the QWERTY route reads.
+uint16_t vib_qmk_last_key(void) {
+    return get_last_keycode();
+}
+
+// How many positions a layer assigns: everything on it that is not transparent.
+uint8_t vib_keys_on(const char *name) {
+    const int8_t layer = vib_layer(name);
+    uint8_t      count = 0;
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            count += keymaps[layer][row][col] != KC_TRNS;
+        }
+    }
+    return count;
+}

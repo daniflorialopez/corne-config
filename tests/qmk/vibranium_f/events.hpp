@@ -24,6 +24,16 @@
 // with last_extra() and last_mouse() for what is held now, and boots(), how
 // often the jump to the bootloader was asked for.
 //
+// The mouse reports are also kept as numbers, each with the millisecond it
+// was sent at, for how FAR and how FAST the pointer goes and for the order of
+// button presses and releases:
+//
+//   buttons()   the buttons every time they change: "Button1 | -"
+//   steps('x')  the steps along one axis, x y v or h, in order: "8 2 5 8"
+//   gaps('x')   the milliseconds between those steps: "11 21 21"
+//
+// and mouse_log itself, every report.
+//
 // Keys are named after what they are on the base layer, whatever layer is
 // active: "u" is the physical U key, which is word-left while Nav is held.
 #pragma once
@@ -55,6 +65,11 @@ bool                  vib_combos_on(void);
 bool                  vib_hands_swapped(void);
 void                  vib_swap_hands(bool on);
 uint8_t               vib_boots(void);
+uint16_t              vib_repeat_key(void);
+uint8_t               vib_repeat_mods(void);
+bool                  vib_repeat_compose(void);
+bool                  vib_reverse_open(void);
+uint16_t              vib_qmk_last_key(void);
 }
 
 using testing::_;
@@ -66,6 +81,14 @@ namespace {
 struct KeyDown {
     uint8_t key;
     uint8_t mods;
+};
+
+// One mouse report: when it was sent, how far it moves the pointer (x, y) and
+// the wheel (v, h), and the buttons it holds.
+struct MouseStep {
+    uint32_t at;
+    int      x, y, v, h;
+    unsigned buttons;
 };
 
 class Events : public TestFixture {
@@ -198,6 +221,7 @@ class Events : public TestFixture {
         stream.clear();
         extra_stream.clear();
         mouse_seen.clear();
+        mouse_log.clear();
     }
 
     // Every consumer report, in order: "Vol+ | -".
@@ -230,6 +254,59 @@ class Events : public TestFixture {
         return current_mouse;
     }
 
+    // The buttons every time they change: "Button1 | -". A report that only
+    // moves the pointer adds nothing here.
+    std::string buttons() const {
+        std::string out;
+        unsigned    held = 0;
+        for (const MouseStep &m : mouse_log) {
+            if (m.buttons == held) continue;
+            held = m.buttons;
+            if (!out.empty()) out += " | ";
+            out += button_names(held);
+        }
+        return out;
+    }
+
+    // The steps along one axis in order, the reports that do not move along
+    // it left out: 'x' and 'y' for the pointer, 'v' and 'h' for the wheel.
+    std::string steps(char axis) const {
+        std::string out;
+        for (const MouseStep &m : mouse_log) {
+            const int step = along(m, axis);
+            if (step == 0) continue;
+            if (!out.empty()) out += " ";
+            out += std::to_string(step);
+        }
+        return out;
+    }
+
+    // The milliseconds between one step along an axis and the next.
+    std::string gaps(char axis) const {
+        std::string out;
+        bool        first = true;
+        uint32_t    last  = 0;
+        for (const MouseStep &m : mouse_log) {
+            if (along(m, axis) == 0) continue;
+            if (!first) {
+                if (!out.empty()) out += " ";
+                out += std::to_string(m.at - last);
+            }
+            first = false;
+            last  = m.at;
+        }
+        return out;
+    }
+
+    // How far the reports have moved along an axis, all told.
+    int travelled(char axis) const {
+        int sum = 0;
+        for (const MouseStep &m : mouse_log) {
+            sum += along(m, axis);
+        }
+        return sum;
+    }
+
     // How often the jump to the bootloader was asked for.
     int boots() const {
         return vib_boots();
@@ -254,6 +331,7 @@ class Events : public TestFixture {
 
     std::vector<KeyDown>     downs;
     std::vector<std::string> stream;
+    std::vector<MouseStep>   mouse_log;
 
    private:
     // Left-hand modifiers by name; a right-hand one, which this keymap never
@@ -387,7 +465,31 @@ class Events : public TestFixture {
         extra_stream.push_back(current_extra);
     }
 
+    static int along(const MouseStep &m, char axis) {
+        switch (axis) {
+            case 'x': return m.x;
+            case 'y': return m.y;
+            case 'v': return m.v;
+            case 'h': return m.h;
+        }
+        ADD_FAILURE() << "no axis called " << axis;
+        return 0;
+    }
+
+    static std::string button_names(unsigned held) {
+        std::string out;
+        for (int button = 0; button < 8; button++) {
+            if (held & (1u << button)) {
+                if (!out.empty()) out += "+";
+                out += "Button" + std::to_string(button + 1);
+            }
+        }
+        return out.empty() ? "-" : out;
+    }
+
     void on_mouse(const report_mouse_t &report) {
+        mouse_log.push_back({timer_read32(), report.x, report.y, report.v, report.h, report.buttons});
+
         std::vector<std::string> now;
         if (report.x < 0) now.push_back("Left");
         if (report.x > 0) now.push_back("Right");
