@@ -81,7 +81,7 @@ LAYER_META = {
             "It can be locked: hold Space until Sym is on, tap Arcane, let Space go. Arcane again unlocks, and so do <code>Vibra</code>, <code>QWERTY</code> and <code>Mouse</code>. Locked, the board glows green and everything here works except <code>Boot</code>, which wants a Sys key held.",
         ]),
     '_MOUSE': dict(
-        id='mouse', name='Mouse / Scroll', how='Sys + J — a toggle',
+        id='mouse', name='Mouse / Scroll', how='Sys + J, or hold Nav and tap R — a toggle',
         notes=[
             "A toggle, not a hold — you are usually in it for a while. <code>J</code>, left inner column top, leaves it.",
             "The right hand as on Nav: the pointer where the arrows are, the wheel where Page Up, Page Down, Home and End are. Both <code>L click</code> keys are the same button: the bottom one for clicks, the pinky one to hold for a drag. Everything else falls through, so the left hand's modifiers go with a click.",

@@ -1497,10 +1497,65 @@ layer_state_t layer_state_set_user(layer_state_t state) {
     return state;
 }
 
+// -----------------------------------------------------------------------------
+// MOUSE: the second way in
+// -----------------------------------------------------------------------------
+// Sys + J opens the Mouse layer from either default layer. From Vibranium
+// there is a second way, on the two inner thumbs:
+//
+//   hold Repeat until Nav is on, tap R, let Repeat go
+//
+// The tap is swallowed -- no r -- and Mouse is on, at its ordinary speed. J
+// leaves it, as always. The thumb that is still down is still the Nav hold
+// until it comes up; only a fresh press of it is the precision thumb.
+//
+// It takes the place of one thing: an r typed as the very first key of a
+// fresh Nav hold. Like the Sys lock it is narrow on purpose:
+//
+//   - Nav had SETTLED. R goes down at least TAPPING_TERM after the thumb did
+//     (QMK's own line, action_tapping.c). An R rolled over the thumb, or
+//     tapped inside a short hold that Permissive Hold then makes Nav, came
+//     before that line and is an r.
+//   - The hold is FRESH and the R is a clean tap. QMK only knows R for a tap
+//     when it comes up, so "first key" is watched until then: no other key
+//     goes down between the thumb settling and R being let go, and the thumb
+//     itself is still down at that moment. Nav let go first, and R is an r.
+//   - Nothing else is going on. Vibranium is the default layer, no other
+//     layer is on -- Sym, Num, a tapped Lang, Sys held or locked -- no
+//     modifier is down, and the hands are not swapped.
+//
+// R held is the Num hold as before, with Nav or without. R after an arrow, R
+// with a modifier, R that ends the window switcher: each an r.
+//
+// The conditions are the Sys lock's. They are written out again here and not
+// shared, so that either trial can be taken out without the other.
+static bool     hd_nav_fresh = false;  // Repeat is held as Nav, and nothing pressed since
+static uint16_t hd_nav_time  = 0;      // when that thumb went down
+
+static bool hd_mouse_entry_allowed(void) {
+#ifdef SWAP_HANDS_ENABLE
+    if (is_swap_hands_on()) {
+        return false;
+    }
+#endif
+    return layer_state == 0 && get_highest_layer(default_layer_state) == _BASE && !(get_mods() | get_oneshot_mods());
+}
+
 // Every key event, at the moment it happens: before tap-hold resolution, and
 // including the presses process_record_user never sees because QMK takes them
 // first (the QWERTY Alt Repeat with nothing to alternate).
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
+    // The second way into Mouse. A fresh Nav hold stops being fresh the
+    // moment any key but R goes down, or the Nav thumb comes up -- seen here,
+    // at once, also while an R is down and QMK has yet to say what it is.
+    // (Today QMK happens to act on that thumb's release at once as well,
+    // because _NAV has Alt Repeat beneath it; were that position transparent,
+    // QMK would hold the release back until the R is settled, and this line
+    // would be the only thing that sees it in time.)
+    if (hd_nav_fresh && (record->event.pressed ? keycode != R_NUM : keycode == REP_NAV)) {
+        hd_nav_fresh = false;
+    }
+
     if (hd_switching) {
         if (record->event.pressed && !hd_is_switch_key(keycode)) {
             hd_switch_end();
@@ -1597,6 +1652,15 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         hd_ctx_clear();
     }
 
+    // The second way into Mouse: is this the R that opens it? Only a TAP of
+    // R, as the first press since a Nav hold that had settled before R went
+    // down. Every press ends "fresh", this one too; the hold sets it, below.
+    bool mouse_entry_tap = false;
+    if (record->event.pressed) {
+        mouse_entry_tap = hd_nav_fresh && keycode == R_NUM && record->tap.count > 0 && TIMER_DIFF_16(record->event.time, hd_nav_time) >= TAPPING_TERM;
+        hd_nav_fresh    = false;
+    }
+
     // The window switcher, second stop (the first is pre_process_record_user).
     // A press that was waiting in QMK's queue when F started the switcher has
     // not been past the first one with the switcher on: end it now, so that
@@ -1614,7 +1678,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     // Repeat: any action blanks its memory. A key it can replay is written
     // back below -- by the tracking at the bottom, or by the key's own case
     // in the switch -- so only the keys it cannot replay leave it empty.
-    if (record->event.pressed && !hd_repeat_keeps(keycode, record)) {
+    if (record->event.pressed && !hd_repeat_keeps(keycode, record) && !mouse_entry_tap) {
         hd_repeat_forget();
     }
 
@@ -1643,6 +1707,10 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 }
                 return false;
             }
+            // The hold going down, or coming up again. One that begins with
+            // nothing else going on is "fresh" for the second way into Mouse.
+            hd_nav_fresh = record->event.pressed && hd_mouse_entry_allowed();
+            hd_nav_time  = record->event.time;
             return true;
 
         case HD_MAGIC:
@@ -1734,6 +1802,20 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             if (hd_switching && record->event.pressed) {
                 add_weak_mods(MOD_BIT(KC_LALT));
                 return true;
+            }
+            break;
+
+        case R_NUM:
+            // The second way into Mouse. The tap's press is swallowed: no r
+            // is registered. Its release is left to QMK, which retires a key
+            // that was never down and so sends nothing -- no state is kept
+            // here for it. Like the Mouse toggle the tap is no action for
+            // Repeat (the check above). Every other R -- held for Num, or a
+            // tap that is not this one -- breaks out to the tracking below,
+            // untouched.
+            if (mouse_entry_tap) {
+                layer_on(_MOUSE);
+                return false;
             }
             break;
 

@@ -675,6 +675,17 @@ are off while it is on; `T+K` still gives `q`.
 
 **In and out.** Sys + `J` from either default layer, and `J` alone to leave.
 It is a toggle, not a hold: you are usually in it for a while.
+From Vibranium there is a second way in, on trial, on the two inner thumbs:
+hold Repeat until Nav is on, tap `R`, let Repeat go. The tap is swallowed and
+Mouse is on, at its ordinary speed; the thumb that is still down stays the Nav
+hold until it comes up, and only a fresh press of it is the precision thumb.
+It takes the place of one thing, an `r` typed as the very first key of a
+fresh Nav hold, and like the [Sys lock](#the-sys-lock) it is narrow on
+purpose. Nav was already on when `R` went down: the tapping term, 250 ms,
+after the thumb. `R` is a clean tap: nothing else goes down before it is let
+go, and the thumb is still down then. And nothing else is going on: Vibranium
+is the default layer, no other layer is on, no modifier is down, the hands are
+not swapped. `R` held is still the Num hold, and every other `R` an `r`.
 
 **Release on key-up.** A button, a movement or a scroll that is still held
 when the layer is left ends when its own key comes up, once, and the key types
@@ -862,6 +873,7 @@ change shows up as a failing test.
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
 | `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
+| `test_mouse_entry.cpp` | the second way into the Mouse layer, Nav held and R tapped: the gesture step by step, where its line is to the millisecond, an R that is held, rolled, late or modified, every layer and mode that refuses it, and Repeat, Reverse Repeat and the adaptive keys around it |
 | `test_sys.cpp` | the Sys and Mouse layers: every position under both Sys keys and in both release orders, as key, consumer and mouse reports; the default layer, the chords switch, Boot, Mouse with a Sys key held over it, the layer order, and Repeat after a command |
 | `test_sys_lock.cpp` | the Sys lock: the gesture and where its line is to the millisecond, everything that must not lock, every position locked against the same position held, Boot by the lock alone and with a Sys key, what ends the lock, and Repeat, Reverse Repeat, the adaptive keys and Caps Word around it |
 | `test_nav.cpp` | the Nav layer: the layout, Reverse Repeat, the window switcher, the QWERTY routes |
