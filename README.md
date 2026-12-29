@@ -677,8 +677,22 @@ when the layer is left ends when its own key comes up, once, and the key types
 nothing. QMK remembers what a key was pressed as; no strict layer-release
 option is set that would cut it short.
 
-**The thumbs** all pass through: Space, Backspace, Repeat and the Nav, Sym and
-Num holds are what they are without the layer.
+**The precision thumb.** The right inner thumb, held, makes the pointer and
+the wheel move by their smallest step: 1 every 20 ms, one notch every 80 ms,
+and no ramp. A second of it is 49, where the ordinary speed is in the
+thousands by then. A tap of it does nothing; there is no timer and no latch.
+While the layer is on it takes the place of Repeat and Nav on that thumb, and
+on QWERTY of the Sym hold and Alt Repeat; they are back when the layer is
+left. A thumb that was already holding Nav when the layer came on is still the
+Nav hold until it is let go. The other five thumbs pass through.
+Pressing it during a movement slows the movement at once. Letting it go does
+not start the ramp over: QMK has gone on counting underneath, so the pointer
+is at once as fast as if the thumb had never been down.
+It is `MS_ACL0`, but not QMK's "combined" mode, which is the stock way to get
+a step of 1 from that key: in this QMK that mode takes the acceleration away
+from an ordinary scroll. `keymap.c` says how the same step is had without it,
+at `case MS_ACL0`; defining `MK_COMBINED` in `config.h` hands the key back to
+QMK.
 
 **Two left buttons.** `U` is for clicks. `H` is the same button under the
 pinky, to hold for a drag: the other three fingers then reach every direction.
@@ -851,6 +865,7 @@ change shows up as a failing test.
 | `test_mouse.cpp` | the Mouse layer: every position from both default layers, the ones it leaves open against the same key without the layer, in and out by Sys + J, release on key-up across the exit, buttons, chords |
 | `test_mouse_speed.cpp` | how fast the pointer and the wheel go: every report of a held key with its size and its millisecond, in all eight directions, and how far a hold of a given length gets |
 | `test_lang.cpp` | Repeat after a character typed from the Lang layer: all 22 positions, with and without Shift |
+| `test_mouse_precision.cpp` | the precision thumb of the Mouse layer: a tap that does nothing, both default layers, the step of 1 report by report on all four axes, changing speed during a movement, a drag in eight directions and every order of letting go, and leaving the layer with the thumb down |
 | `test_sym_repeat.cpp` | Repeat after a symbol: every position of the Sym layer and the Num pad, Shift with the three punctuation keys, Caps Word |
 | `test_repeat_forget.cpp` | Repeat after a key it cannot replay: eleven such keys after ten kinds of remembered thing, the presses that are not actions, and the three punctuation keys with Shift held at the Repeat |
 | `test_num.cpp` | the Num layer: all thirty keys under both holds and with every combination of modifiers, the layer order, Repeat and Reverse Repeat after every key, the adaptive keys after every key, Caps Word, numbers typed at speed, and what a hurried hold does |

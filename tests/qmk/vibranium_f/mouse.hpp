@@ -50,6 +50,9 @@ const char *const kDrag       = "h";  // the left button again, to hold
 const char *const kRightClick = "o";
 const char *const kMiddle     = "y";
 
+// The precision thumb: the right inner one, Repeat/Nav on the base layer.
+const char *const kPrecise = "Repeat";
+
 // Everything else passes through to the layer beneath. J is the way out and
 // is in neither list.
 const char *const open_elsewhere[] = {
@@ -59,13 +62,13 @@ const char *const open_elsewhere[] = {
     "f", "p", "l", "d", "v",
     // the extra columns
     "Lang", "Tab", "Sys", "SysRight",
-    // the thumbs
-    "CapsWord", "Arcane", "r", "Repeat", "Space", "Bspc",
+    // the thumbs, but for the right inner one: kPrecise
+    "CapsWord", "Arcane", "r", "Space", "Bspc",
 };
 
 // How many of the forty positions the layer assigns: the ones above that do
-// something, and J.
-const int kAssigned = 13;
+// something, J, and the precision thumb.
+const int kAssigned = 14;
 
 inline std::vector<Place> assigned_places() {
     std::vector<Place> out;

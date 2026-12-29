@@ -112,7 +112,7 @@ INSTANTIATE_TEST_SUITE_P(Each, MouseOpen, testing::Combine(testing::ValuesIn(ope
 // positions assigned, the rest of the forty transparent.
 TEST_F(Mouse, the_layer_assigns_this_many_positions) {
     EXPECT_EQ(vib_keys_on("MOUSE"), kAssigned);
-    EXPECT_EQ(static_cast<int>(assigned_places().size()) + 1, kAssigned) << "mouse.hpp and the layer disagree";
+    EXPECT_EQ(static_cast<int>(assigned_places().size()) + 2, kAssigned) << "mouse.hpp and the layer disagree";
     EXPECT_EQ(static_cast<int>(open_positions().size()), 40 - kAssigned) << "mouse.hpp and the layer disagree";
 }
 

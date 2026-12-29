@@ -85,6 +85,7 @@ LAYER_META = {
         notes=[
             "A toggle, not a hold — you are usually in it for a while. <code>J</code>, left inner column top, leaves it.",
             "The right hand as on Nav: the pointer where the arrows are, the wheel where Page Up, Page Down, Home and End are. Both <code>L click</code> keys are the same button: the bottom one for clicks, the pinky one to hold for a drag. Everything else falls through, so the left hand's modifiers go with a click.",
+            "<code>Precise</code>, the right inner thumb, is a hold: pointer and wheel move by the smallest step for as long as it is down. It takes the place of Repeat and Nav on that thumb while this layer is on.",
         ]),
     '_QWERTY': dict(
         id='qwerty', name='QWERTY rescue', how='Sys → QWERTY — persistent',
@@ -152,6 +153,7 @@ LABELS = {
     'MS_BTN1': 'L click', 'MS_BTN2': 'R click', 'MS_BTN3': 'M click',
     'MS_UP': '↑', 'MS_DOWN': '↓', 'MS_LEFT': '←', 'MS_RGHT': '→',
     'MS_WHLU': 'Wh ↑', 'MS_WHLD': 'Wh ↓', 'MS_WHLL': 'Wh ←', 'MS_WHLR': 'Wh →',
+    'MS_ACL0': 'Precise|hold',
 
     'KC_MINS': '-', 'KC_EQL': '=', 'KC_LBRC': '[', 'KC_RBRC': ']',
     'KC_BSLS': '\\', 'KC_SCLN': ';', 'KC_COMM': ',', 'KC_DOT': '.',

@@ -1540,6 +1540,7 @@ bool remember_last_key_user(uint16_t keycode, keyrecord_t *record, uint8_t *reme
         case NAV_WIN:
         case NAV_REV:
         case QK_BOOT:
+        case MS_ACL0:  // the precision thumb of Mouse: nothing to repeat
             return false;
     }
     // The steps of the window switcher. QMK asks this before
@@ -1805,6 +1806,50 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 hd_repeat_remember_chosen(out);
             }
             return false;
+
+#if defined(MOUSEKEY_ENABLE) && !defined(MK_COMBINED)
+        // The precision thumb of the Mouse layer: the right inner thumb,
+        // held. The smallest step the pointer and the wheel have, 1, for as
+        // long as it is down. No tap, no timer, no latch.
+        //
+        // QMK's own MS_ACL0 does this in its "combined" mode (MK_COMBINED),
+        // and the design note asks for that mode. It is not used, because in
+        // this QMK combined mode costs the ORDINARY scroll its acceleration:
+        // there the wheel's ramp reads the pointer's repeat counter
+        // (wheel_unit() in quantum/mousekey.c). A scroll held on its own
+        // then stays at one notch every 80 ms instead of growing to eight,
+        // and a scroll begun while the pointer is moving jumps to whatever
+        // the pointer has reached. The note also says to leave ordinary
+        // scrolling as it is.
+        //
+        // So the mode stays QMK's default, and this key gets combined mode's
+        // result out of the default mode's own two lines: the acceleration
+        // bit replaces the ramp by a quarter of the top speed, and with the
+        // top speed at 0 that is 0, which QMK rounds up to its minimum of 1.
+        // With the thumb up nothing differs from before. The top speeds are
+        // put back from the configured values, not from a saved copy, so
+        // there is nothing to lose track of.
+        //
+        // One more difference from the stock key. QMK sends a mouse report of
+        // its own when MS_ACL0 goes down or comes up, and with a direction
+        // held that report repeats the direction's first step -- 8, at the
+        // very moment precision is asked for. Handled here, the thumb sends
+        // nothing itself; it only changes the steps that follow.
+        //
+        // To try QMK's combined mode instead, define MK_COMBINED in config.h:
+        // this case steps aside and MS_ACL0 is QMK's.
+        case MS_ACL0:
+            if (record->event.pressed) {
+                mk_max_speed       = 0;
+                mk_wheel_max_speed = 0;
+                mousekey_on(MS_ACL0);
+            } else {
+                mousekey_off(MS_ACL0);
+                mk_max_speed       = MOUSEKEY_MAX_SPEED;
+                mk_wheel_max_speed = MOUSEKEY_WHEEL_MAX_SPEED;
+            }
+            return false;
+#endif
     }
 
     // Arm the adaptive keys and remember the key for Repeat.
@@ -2009,10 +2054,15 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      *   ....   ....   ....   ....   ....    ||   ....   Left   Right  Middle ....
      *
      *   extra cols: transparent
-     *   thumbs: all six transparent
+     *   thumbs: Precise on the right inner one, the other five transparent
      *
      * .... is transparent: the key of the layer beneath, so the left hand
      * types and its home-row modifiers go with a click.
+     *
+     * Precise is the Repeat/Nav thumb, held: the pointer and the wheel move
+     * by 1 for as long as it is down (see MS_ACL0 in process_record_user).
+     * While this layer is on it replaces Repeat and Nav on that thumb, and
+     * on QWERTY the Sym hold and Alt Repeat; they are back when it is left.
      *
      * The right hand is laid out like _NAV: the pointer where the arrows are,
      * the wheel where Page Up, Page Down, Home and End are. Until MOUSE v1.1
@@ -2028,7 +2078,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         _______, _______, _______, _______, MOUSE_TG, _______,      _______, MS_WHLU, MS_WHLL, MS_UP,   MS_WHLR, _______,
         _______, _______, _______, _______, _______, _______,      _______, MS_WHLD, MS_LEFT, MS_DOWN, MS_RGHT, MS_BTN1,
         _______, _______, _______, _______, _______,               _______, MS_BTN1, MS_BTN2, MS_BTN3, _______,
-                                      _______, _______, _______,  _______, _______, _______
+                                      _______, _______, _______,  MS_ACL0, _______, _______
     ),
     /*
      * Layer 7 — QWERTY rescue
