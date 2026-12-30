@@ -92,6 +92,7 @@ LAYER_META = {
         notes=[
             "For handing the keyboard to somebody else, and as a fallback. Sys + <code>E</code> — the <code>M</code> of Vibranium — goes back.",
             "No Magic, and nothing that locks or toggles. <code>Lang</code> and <code>Nav</code> are there twice each. <code>Fn</code>, the right inner thumb, holds the layer below and does nothing else; with a Nav key held that thumb is <code>AltRep</code>, and with Mouse on it is <code>Precise</code>.",
+            "The home row holds Vibranium's modifiers on Vibranium's positions, with its timing: <code>A S D F</code> are Alt Ctrl Gui Shift and <code>J K L ;</code> are Shift Gui Ctrl Alt. Shift has to be down before <code>Fn</code> or <code>Lang</code>, where <code>F</code> and <code>J</code> are other keys.",
         ]),
     '_QFN': dict(
         id='qfn', name='Fn — QWERTY only', how='hold Fn — right inner thumb, on QWERTY',
@@ -123,6 +124,9 @@ LABELS = {
     'HRM_S': 'S|alt|mod',   'HRM_C': 'C|ctrl|mod', 'HRM_N': 'N|gui|mod',
     'HRM_T': 'T|shift|mod', 'HRM_A': 'A|shift|mod', 'HRM_E': 'E|gui|mod',
     'HRM_I': 'I|ctrl|mod',  'HRM_H': 'H|alt|mod',
+    'QH_A': 'A|alt|mod',    'QH_S': 'S|ctrl|mod',  'QH_D': 'D|gui|mod',
+    'QH_F': 'F|shift|mod',  'QH_J': 'J|shift|mod', 'QH_K': 'K|gui|mod',
+    'QH_L': 'L|ctrl|mod',   'QH_SCLN': ';|alt|mod',
 
     'HD_MAGIC': 'Magic|adaptive|adapt', 'HD_MORE': 'More|adaptive|adapt',
     'HD_ARCANE': 'Arcane|adaptive|adapt',

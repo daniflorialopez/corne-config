@@ -459,11 +459,12 @@ const LAYERS = [
 { n:7, id:"qwerty", name:"QWERTY — guest and fallback", how:"Sys → QWERTY — persistent",
   notes:[
     "For handing the keyboard to somebody else, and as a fallback. Sys + <code>E</code> — the <code>M</code> of Vibranium — goes back.",
-    "No Magic, and nothing that locks or toggles. <code>Lang</code> and <code>Nav</code> are there twice each. <code>Fn</code>, the right inner thumb, holds the layer below and does nothing else; with a Nav key held that thumb is <code>AltRep</code>, and with Mouse on it is <code>Precise</code>."
+    "No Magic, and nothing that locks or toggles. <code>Lang</code> and <code>Nav</code> are there twice each. <code>Fn</code>, the right inner thumb, holds the layer below and does nothing else; with a Nav key held that thumb is <code>AltRep</code>, and with Mouse on it is <code>Precise</code>.",
+    "The home row holds Vibranium's modifiers on Vibranium's positions, with its timing: <code>A S D F</code> are Alt Ctrl Gui Shift and <code>J K L ;</code> are Shift Gui Ctrl Alt. Shift has to be down before <code>Fn</code> or <code>Lang</code>, where <code>F</code> and <code>J</code> are other keys."
   ],
   rows:[
     ["Q","W","E","R","T","Lang|osl|layer","Nav|hold|layer","Y","U","I","O","P"],
-    ["A","S","D","F","G","Sys|hold|layer","Sys|hold|layer","H","J","K","L",";"],
+    ["A|alt|mod","S|ctrl|mod","D|gui|mod","F|shift|mod","G","Sys|hold|layer","Sys|hold|layer","H","J|shift|mod","K|gui|mod","L|ctrl|mod",";|alt|mod"],
     ["Z","X","C","V","B","N","M",",",".","/"],
     ["Caps|word","Lang|osl|layer","Nav|hold|layer","Fn|hold|layer","Space","⌫|bspc"]
   ]},

@@ -44,6 +44,22 @@ _Static_assert(sizeof(layer_state_t) * 8 > _MOUSE, "the layer state has no bit f
 #define HRM_I   LCTL_T(KC_I)
 #define HRM_H   LALT_T(KC_H)
 
+// Home-row mods of QWERTY (QWERTY v2): the same modifier on the same position
+// as above, so Alt Ctrl Gui Shift from the left pinky inwards and Shift Gui
+// Ctrl Alt from the right index outwards, with the left-hand modifier codes
+// on both hands. G and H, the inner columns, are plain. Nothing about their
+// timing is set here: they are decided by the same tapping term, Permissive
+// Hold, Chordal Hold and Flow Tap as the eight above.
+#define QH_A    LALT_T(KC_A)
+#define QH_S    LCTL_T(KC_S)
+#define QH_D    LGUI_T(KC_D)
+#define QH_F    LSFT_T(KC_F)
+
+#define QH_J    LSFT_T(KC_J)
+#define QH_K    LGUI_T(KC_K)
+#define QH_L    LCTL_T(KC_L)
+#define QH_SCLN LALT_T(KC_SCLN)
+
 // Shortcuts
 //
 // Copy and Paste are Ctrl+Insert and Shift+Insert, not Ctrl+C and Ctrl+V: the
@@ -721,6 +737,18 @@ static uint16_t hd_starter_keycode(uint16_t keycode) {
         case HRM_I: return KC_I;
         case HRM_H: return KC_H;
 
+        // The home-row mod taps of QWERTY. Without these a tapped a s d f
+        // j k l or ; was a key Repeat does not know, and blanked its memory
+        // where q or g is remembered.
+        case QH_A: return KC_A;
+        case QH_S: return KC_S;
+        case QH_D: return KC_D;
+        case QH_F: return KC_F;
+        case QH_J: return KC_J;
+        case QH_K: return KC_K;
+        case QH_L: return KC_L;
+        case QH_SCLN: return KC_SCLN;
+
         // Remaining layer-tap keys.
         case R_NUM: return KC_R;
         case O_NUM: return KC_O;
@@ -1123,6 +1151,11 @@ static bool hd_is_tap_hold(uint16_t keycode) {
         case HRM_S: case HRM_C: case HRM_N: case HRM_T:
         case HRM_A: case HRM_E: case HRM_I: case HRM_H:
         case R_NUM: case O_NUM: case SPC_SYM:
+            return true;
+        // QWERTY's home row: held, each of them is a modifier and types
+        // nothing, so it is no starter and nothing for Repeat to remember.
+        case QH_A: case QH_S: case QH_D: case QH_F:
+        case QH_J: case QH_K: case QH_L: case QH_SCLN:
             return true;
     }
     return false;
@@ -2202,10 +2235,17 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      *
      * Until QWERTY v2 the left middle thumb was a second Space and the right
      * inner thumb held _SYM, which this layer no longer reaches.
+     *
+     * The home row, held:   Alt Ctrl Gui Shift  .   ||   .  Shift Gui Ctrl Alt
+     * Vibranium's modifiers on Vibranium's positions, with its timing; G and
+     * H are plain. Shift has to be down BEFORE Fn or Lang: on those layers F
+     * and J are other keys. Shift, then Fn, gives the bottom row's other
+     * halves -- ~ _ + { } | " on C V B N M , . -- and Shift with ; , . / is
+     * : < > ?
      */
     [_QWERTY] = LAYOUT_split_3x5_3_ex2(
         KC_Q,    KC_W,    KC_E,    KC_R,    KC_T,    LANG,        NAV,     KC_Y,    KC_U,    KC_I,    KC_O,    KC_P,
-        KC_A,    KC_S,    KC_D,    KC_F,    KC_G,    SYS,         SYS,     KC_H,    KC_J,    KC_K,    KC_L,    KC_SCLN,
+        QH_A,    QH_S,    QH_D,    QH_F,    KC_G,    SYS,         SYS,     KC_H,    QH_J,    QH_K,    QH_L,    QH_SCLN,
         KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,                            KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH,
                                       CW_TOGG,     LANG,    NAV,     QFN,    KC_SPC,  KC_BSPC
     ),

@@ -816,6 +816,55 @@ Until QWERTY v2 (30 December 2026) the left middle thumb was a second Space
 and the right inner thumb held Sym. The layer then had no Enter, no Escape, no
 digits and no quotes at all.
 
+### Home-row holds
+
+```text
+  Alt  Ctrl  Gui  Shift   .    ||    .   Shift  Gui  Ctrl  Alt
+   A    S     D     F     G    ||    H     J     K     L    ;
+```
+
+Vibranium's modifiers on Vibranium's positions: held, the home row is those
+eight modifiers, and tapped it is its letters. `G` and `H` are plain. Nothing
+about their timing is QWERTY's own. They are decided by the same tapping term,
+Permissive Hold, Chordal Hold and Flow Tap as Vibranium's
+([Timing](#timing)), and a test plays the same presses on both layers and
+compares what comes out.
+
+In practice:
+
+- A hold with a key of the **other** hand is a chord, also when pressed
+  quickly: `L` with `C` is Ctrl + C. A key of the **same** hand tapped inside a
+  hold is two letters.
+- A home-row key that goes down within 150 ms of the key before it is a letter
+  at once and stays one, however long it is then held. A Shift straight after
+  a letter or a space needs that short pause first.
+- **Shift first.** On Fn and on Lang, `F` and `J` are other keys, so the Shift
+  has to be down before the thumb. Use the Shift of the hand that is not
+  typing the character.
+
+With a Shift every printable character has a route. Shift with `; , . /` is
+`: < > ?`. Shift, then Fn, gives the other halves of Fn's bottom row:
+
+```text
+  .   .   ~   _   +     ||   {   }   |   "   .
+```
+
+Shift, then Lang, gives the capital of a Lang character: `J`, Lang, `E` is Ñ.
+
+### Vibranium's chords on QWERTY
+
+QMK matches a chord by keycode on whatever layer is on, so Vibranium's
+[chords](#chords) land on QWERTY wherever their letters are. `J` + `G` used
+to type `z` there. `J` is a mod-tap now, which is a different keycode, so it
+no longer does: rolled in either order the two are a `j` and a `g`.
+
+Three QWERTY letters are still chord keys — `G`, `Y` and `U` — and so is
+Escape under Fn. No chord can form with them, because the partner key is not
+on QWERTY, but a lone press of one waits out its chord term, 45 or 55 ms,
+before it is sent. The order of what is typed does not change. Sys + `Z`
+switches the chords off until the keyboard is unplugged, and the wait with
+them.
+
 ## Accented characters — Compose, not Unicode
 
 Every accented character goes out as a **Compose sequence**: three keycodes,
@@ -946,6 +995,7 @@ change shows up as a failing test.
 |---|---|
 | `qwerty.hpp` | the forty positions by what QWERTY has on them, for the two QWERTY files |
 | `test_qwerty.cpp` | the QWERTY layer and its Fn layer: both layers read from the keymap and typed, Fn as a hold and nothing else, the right inner thumb by what is on when it goes down and in every release order, the rank of Fn against Nav, Lang, Sys and Mouse, both Lang keys with all 22 characters, the exit from Mouse with precision held and a drag under way, the way back to Vibranium, and the default layer after a power cycle |
+| `test_qwerty_holds.cpp` | the home-row holds of QWERTY: the eight keys tapped, held and in a chord, the same twelve ways of pressing each one played on Vibranium and on QWERTY and compared, a route for each of the 95 printable characters typed slowly and quickly, Shift before Fn and before Lang with every capital, Ctrl + C and V, Caps Word, text typed at speed and rolled, what a tap and a hold leave in Repeat's memory, and what Vibranium's chords still do there |
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
 | `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
