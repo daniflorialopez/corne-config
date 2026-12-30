@@ -84,13 +84,14 @@ TEST_F(MousePrecise, held_it_opens_no_layer) {
     expect_at_rest();
 }
 
-// The same position on QWERTY is the Sym hold. With Mouse on it is the
-// precision thumb there too: the Q beneath X stays a q.
-TEST_F(MousePrecise, on_qwerty_it_covers_the_sym_hold) {
+// The same position on QWERTY is the Fn hold (QWERTY v2; the Sym hold until
+// then). With Mouse on it is the precision thumb there too: the Q beneath X
+// stays a q.
+TEST_F(MousePrecise, on_qwerty_it_covers_the_fn_hold) {
     vib_default_layer("QWERTY");
     mouse_on();
     down(kPrecise, 300);
-    EXPECT_FALSE(vib_layer_on("SYM")) << trace();
+    EXPECT_FALSE(vib_layer_on("QFN")) << trace();
     EXPECT_EQ(mk_max_speed, 0) << trace();
     settled("x");
     up(kPrecise, 300);
@@ -126,7 +127,7 @@ TEST_F(MousePrecise, on_qwerty_it_covers_alt_repeat_and_leaves_its_memory_alone)
 }
 
 // What was on the thumb is back when the layer is left: Repeat on a tap and
-// Nav on a hold, and on QWERTY the Sym hold.
+// Nav on a hold, and on QWERTY the Fn hold.
 TEST_F(MousePrecise, what_was_on_the_thumb_is_back_after_the_exit) {
     mouse_on();
     settled(kPrecise);
@@ -142,8 +143,8 @@ TEST_F(MousePrecise, what_was_on_the_thumb_is_back_after_the_exit) {
     settled(kPrecise);
     mouse_off();
     forget();
-    under("Repeat", "x");  // Sym + the "!" above Q
-    EXPECT_EQ(chords(), "Shift+1") << trace();
+    under("Repeat", "x");  // Fn + the 1 on Q
+    EXPECT_EQ(chords(), "1") << trace();
     expect_at_rest();
 }
 

@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vibranium-f — layer reference</title>
-<meta name="description" content="All eight layers of the Vibranium-f keymap for a 40-key Corne rev4.1 mini.">
+<meta name="description" content="All nine layers of the Vibranium-f keymap for a 40-key Corne rev4.1 mini.">
 <style>
     *, *::before, *::after { box-sizing: border-box; }
     * { margin: 0; padding: 0; }
@@ -265,7 +265,7 @@
       half reads <b>inward column first</b> (pinky on the far right), exactly as the two halves
       sit on the desk. Column stagger is drawn to scale.</p>
     <div class="specs">
-      <span><b>8</b> layers</span>
+      <span><b>9</b> layers</span>
       <span><b>8</b> chords</span>
       <span><b>74</b> adaptive rules</span>
       <span><b>4+4</b> home-row mods</span>
@@ -456,16 +456,28 @@ const LAYERS = [
     [T,T,T,"Precise|hold",T,T]
   ]},
 
-{ n:7, id:"qwerty", name:"QWERTY rescue", how:"Sys → QWERTY — persistent",
+{ n:7, id:"qwerty", name:"QWERTY — guest and fallback", how:"Sys → QWERTY — persistent",
   notes:[
-    "For handing the keyboard to somebody else, or for software that reads raw scancodes and would be confused by Vibranium-f.",
-    "No home-row mods, no Magic, no chords — deliberately boring. Nav and Sym move to the thumbs so it still behaves like a 40-key board."
+    "For handing the keyboard to somebody else, and as a fallback. Sys + <code>E</code> — the <code>M</code> of Vibranium — goes back.",
+    "No Magic, and nothing that locks or toggles. <code>Lang</code> and <code>Nav</code> are there twice each. <code>Fn</code>, the right inner thumb, holds the layer below and does nothing else; with a Nav key held that thumb is <code>AltRep</code>, and with Mouse on it is <code>Precise</code>."
   ],
   rows:[
     ["Q","W","E","R","T","Lang|osl|layer","Nav|hold|layer","Y","U","I","O","P"],
     ["A","S","D","F","G","Sys|hold|layer","Sys|hold|layer","H","J","K","L",";"],
     ["Z","X","C","V","B","N","M",",",".","/"],
-    ["Caps|word","Space","Nav|hold|layer","Sym|hold|layer","Space","⌫|bspc"]
+    ["Caps|word","Lang|osl|layer","Nav|hold|layer","Fn|hold|layer","Space","⌫|bspc"]
+  ]},
+
+{ n:8, id:"qfn", name:"Fn — QWERTY only", how:"hold Fn — right inner thumb, on QWERTY",
+  notes:[
+    "What QWERTY's thirty letter keys cannot type: the digits where a full keyboard has them, their shifted marks one row below — typed outright, no Shift needed — and on the bottom row the keys a 40-key board has no room for.",
+    "<code>Enter</code> is here and nowhere else on QWERTY. The extra columns and the thumbs are QWERTY's own."
+  ],
+  rows:[
+    ["1","2","3","4","5",T,T,"6","7","8","9","0"],
+    ["!","@","#","$","%",T,T,"^","&","*","(",")"],
+    ["Esc","Tab","`","-","=","[","]","\\","'","↵|enter"],
+    [T,T,T,T,T,T]
   ]}
 ];
 

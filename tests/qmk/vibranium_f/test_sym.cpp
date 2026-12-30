@@ -241,15 +241,17 @@ TEST_F(Sym, on_the_base_layer_the_key_is_still_magic) {
     EXPECT_EQ(text(), "th") << trace();
 }
 
-// The QWERTY rescue layer reaches Sym from its own thumb key, which sits
-// where Repeat is. The same position is the same mark there.
-TEST_F(Sym, from_qwerty_the_same_position_is_the_same_mark) {
+// Until QWERTY v2 the QWERTY layer reached Sym from its own thumb key, which
+// sits where Repeat is. That thumb holds QWERTY's Fn layer now and Sym has no
+// key there: the same position is the mark of Fn's own home row.
+TEST_F(Sym, qwerty_does_not_reach_sym_any_more) {
     vib_default_layer("QWERTY");
     down("Repeat", 60);
+    EXPECT_FALSE(vib_layer_on("SYM")) << trace();
     settled("Magic");
     up("Repeat", 300);
 
-    EXPECT_EQ(keys(), "Shift+1") << trace();
+    EXPECT_EQ(keys(), "Shift+6") << trace();
 }
 
 // ---------------------------------------------------------------------------

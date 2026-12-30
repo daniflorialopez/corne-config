@@ -112,7 +112,7 @@ static int8_t vib_layer(const char *name) {
         const char *name;
         uint8_t     layer;
     } layers[] = {
-        {"BASE", _BASE}, {"QWERTY", _QWERTY}, {"NAV", _NAV}, {"SYM", _SYM}, {"NUM", _NUM}, {"LANG", _LANG}, {"SYS", _SYS}, {"MOUSE", _MOUSE},
+        {"BASE", _BASE}, {"QWERTY", _QWERTY}, {"NAV", _NAV}, {"SYM", _SYM}, {"NUM", _NUM}, {"QFN", _QFN}, {"LANG", _LANG}, {"SYS", _SYS}, {"MOUSE", _MOUSE},
     };
     for (uint8_t i = 0; i < ARRAY_SIZE(layers); i++) {
         if (strcmp(name, layers[i].name) == 0) {
@@ -190,4 +190,39 @@ uint8_t vib_keys_on(const char *name) {
         }
     }
     return count;
+}
+
+// ---- QWERTY v2 ----------------------------------------------------------------
+
+// A layer's number by its name, for looking at the keymaps[] array, or -1.
+int8_t vib_layer_number(const char *name) {
+    return vib_layer(name);
+}
+
+// Unplugged and plugged in again: everything the keyboard holds in RAM is
+// gone, and the default layer is read back from EEPROM the way QMK does it at
+// power-up (quantum/keyboard.c: eeconfig_read_default_layer, default_layer_set).
+void vib_power_cycle(void) {
+    vib_reset();
+    default_layer_set((layer_state_t)eeconfig_read_default_layer());
+}
+
+// Whether a one-shot layer is waiting for its key.
+bool vib_oneshot_layer_armed(void) {
+    return is_oneshot_layer_active();
+}
+
+// What a layer has on the position of a base-layer key, by that key's name:
+// the entry of keymaps[] itself, transparent or not.
+uint16_t vib_keycode_at(const char *layer, const char *name) {
+    const uint16_t keycode = vib_keycode(name);
+    int8_t         skip    = strcmp(name, "SysRight") == 0 ? 1 : 0;
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            if (keycode != KC_NO && keymaps[_BASE][row][col] == keycode && skip-- == 0) {
+                return keymaps[vib_layer(layer)][row][col];
+            }
+        }
+    }
+    return KC_NO;
 }

@@ -88,10 +88,16 @@ LAYER_META = {
             "<code>Precise</code>, the right inner thumb, is a hold: pointer and wheel move by the smallest step for as long as it is down. It takes the place of Repeat and Nav on that thumb while this layer is on.",
         ]),
     '_QWERTY': dict(
-        id='qwerty', name='QWERTY rescue', how='Sys → QWERTY — persistent',
+        id='qwerty', name='QWERTY — guest and fallback', how='Sys → QWERTY — persistent',
         notes=[
-            "For handing the keyboard to somebody else, or for software that reads raw scancodes and would be confused by Vibranium-f.",
-            "No home-row mods, no Magic, no chords — deliberately boring. Nav and Sym move to the thumbs so it still behaves like a 40-key board.",
+            "For handing the keyboard to somebody else, and as a fallback. Sys + <code>E</code> — the <code>M</code> of Vibranium — goes back.",
+            "No Magic, and nothing that locks or toggles. <code>Lang</code> and <code>Nav</code> are there twice each. <code>Fn</code>, the right inner thumb, holds the layer below and does nothing else; with a Nav key held that thumb is <code>AltRep</code>, and with Mouse on it is <code>Precise</code>.",
+        ]),
+    '_QFN': dict(
+        id='qfn', name='Fn — QWERTY only', how='hold Fn — right inner thumb, on QWERTY',
+        notes=[
+            "What QWERTY's thirty letter keys cannot type: the digits where a full keyboard has them, their shifted marks one row below — typed outright, no Shift needed — and on the bottom row the keys a 40-key board has no room for.",
+            "<code>Enter</code> is here and nowhere else on QWERTY. The extra columns and the thumbs are QWERTY's own.",
         ]),
 }
 
@@ -124,7 +130,7 @@ LABELS = {
     'NAV_REV': 'Reverse|repeat|adapt', 'NAV_WIN': 'Win|switch|adapt',
     'SPC_SYM': 'Space|sym|layer', 'R_NUM': 'R|num|layer', 'O_NUM': 'O|num|layer',
     'LANG': 'Lang|osl|layer', 'SYS': 'Sys|hold|layer',
-    'NAV': 'Nav|hold|layer', 'SYM': 'Sym|hold|layer',
+    'NAV': 'Nav|hold|layer', 'QFN': 'Fn|hold|layer',
     'CW_TOGG': 'Caps|word', 'MOUSE_TG': 'Mouse|toggle',
     'CM_TOGG': 'Combo|toggle', 'SH_TOGG': 'Swap|hands',
     'VIBRA': 'Vibra|default', 'QWERTY': 'QWERTY|default',

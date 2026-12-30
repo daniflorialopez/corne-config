@@ -10,7 +10,7 @@ qmk compile -kb crkbd/rev4_1/mini -km vibranium_f
 
 Getting the result onto the keyboard is under [Flashing](#flashing).
 
-**Open `layers.html` for a drawn diagram of all eight layers.** It is a single
+**Open `layers.html` for a drawn diagram of all nine layers.** It is a single
 self-contained file — no CDN, no fonts, no build step — so it works offline and
 can be sent to anyone. The ASCII art in this file and in `keymap.c` covers only
 the three layers worth memorising: Base, Nav and Symbols.
@@ -39,7 +39,7 @@ than deleted.
 ## Layers
 
 ```c
-enum layers { _BASE, _QWERTY, _NAV, _SYM, _NUM, _LANG, _SYS, _MOUSE };
+enum layers { _BASE, _QWERTY, _NAV, _SYM, _NUM, _QFN, _LANG, _SYS, _MOUSE };
 ```
 
 The two default layers must stay first. A default layer is looked up at its bit
@@ -49,10 +49,11 @@ position, so a high default layer shadows every layer beneath it — putting
 | Layer | Reached by | Purpose |
 |---|---|---|
 | `_BASE` | default | Vibranium-f typing layer |
-| `_QWERTY` | Sys → QWERTY (persistent) | Rescue layer for guests and scancode-reading software |
+| `_QWERTY` | Sys → QWERTY (persistent) | [QWERTY for a guest, and as a fallback](#the-qwerty-layer) |
 | `_NAV` | hold Repeat, right inner thumb | Arrows, editing, clipboard, tab and window switching, Reverse Repeat |
 | `_SYM` | hold Space, right middle thumb | Symbols and programming punctuation |
 | `_NUM` | hold R (left inner thumb) **or** hold O | Numbers and F1–F15 |
+| `_QFN` | hold Fn, right inner thumb, on QWERTY only | QWERTY's digits, symbols, Esc, Tab and Enter |
 | `_LANG` | tap Lang, left extra column top | One-shot Compose layer; explicit fallback to Arcane |
 | `_SYS` | hold Sys, either extra column home; or [lock it](#the-sys-lock) | Media, brightness, boot, layer switching |
 | `_MOUSE` | toggled from Sys | Pointer fallback |
@@ -539,7 +540,7 @@ QWERTY route sends, which nobody pressed.
 
 QWERTY opens `_NAV` from two keys of its own, so there the right inner thumb of
 `_NAV` is a free key. It stays `QK_AREP`, QMK's Alt Repeat, as it was — left
-transparent it would be QWERTY's Sym. From the base layer that thumb is the key
+transparent it would be QWERTY's Fn. From the base layer that thumb is the key
 holding Nav and cannot be pressed.
 
 Alt Repeat is not Reverse Repeat. It keeps QMK's own history and QMK's generic
@@ -697,7 +698,7 @@ the wheel move by their smallest step: 1 every 20 ms, one notch every 80 ms,
 and no ramp. A second of it is 49, where the ordinary speed is in the
 thousands by then. A tap of it does nothing; there is no timer and no latch.
 While the layer is on it takes the place of Repeat and Nav on that thumb, and
-on QWERTY of the Sym hold and Alt Repeat; they are back when the layer is
+on QWERTY of the Fn hold and Alt Repeat; they are back when the layer is
 left. A thumb that was already holding Nav when the layer came on is still the
 Nav hold until it is let go. The other five thumbs pass through.
 Pressing it during a movement slows the movement at once. Letting it go does
@@ -746,6 +747,74 @@ had turned it on", it was "why has my keyboard stopped completing things?"
 The system that genuinely can misfire is **combos**, with their 45 ms window,
 and that already has `CM_TOGG` on the Sys layer — one key to the left of where
 `CALM` used to sit.
+
+## The QWERTY layer
+
+Sys + `G` makes QWERTY the default layer, and it is still the default after the
+keyboard has been unplugged. It is there for handing the keyboard to somebody
+else, and as a fallback. Sys + `M` goes back to Vibranium: on QWERTY that key
+is the `E`. From here on this section names keys by their QWERTY letters.
+
+```text
+  Q W E R T   ||   Y U I O P
+  A S D F G   ||   H J K L ;
+  Z X C V B   ||   N M , . /
+
+  extra cols   Lang / Sys           ||   Nav / Sys
+  thumbs       CapsWord  Lang  Nav  ||   Fn  Space  Bspc
+```
+
+Hold **Fn**, the right inner thumb, for what the letter keys cannot type:
+
+```text
+  1    2    3    4    5     ||   6    7    8    9    0
+  !    @    #    $    %     ||   ^    &    *    (    )
+  Esc  Tab  `    -    =     ||   [    ]    \    '    Enter
+```
+
+The ten marks of the home row are typed outright and need no Shift. Enter is
+Fn + `/` and nowhere else. Fn is a hold and nothing more: tapped it sends
+nothing, nothing latches, and the extra columns and the thumbs under it are
+QWERTY's own. The layer is `_QFN`, and only QWERTY has a key for it.
+
+**Lang** is on the left extra column, as on Vibranium, and again on the left
+middle thumb. Both are the same one-shot key: tap it, let it go, type one
+character, and the key after that is QWERTY again. The 22 characters are where
+the Lang layer has always had them:
+
+```text
+  .  .  ñ  ç  ß   ||   á  é  í  ó  ú
+  .  .  ¿  ·  €   ||   à  è  ì  ò  ù
+  .  .  ¡  .  .   ||   ä  ë  ï  ö  ü
+```
+
+A dot is a position Lang leaves alone: the key types its own letter and the
+Lang is spent. Each character goes out as a [Compose
+sequence](#accented-characters--compose-not-unicode), so it needs what that
+section says the host needs.
+
+**The right inner thumb** is one of three keys, by what is on when it goes
+down:
+
+| When it goes down | The thumb is |
+|---|---|
+| nothing else is on | Fn, for as long as it is held |
+| either Nav key is held | Alt Repeat ([Nav from QWERTY](#nav-from-qwerty)); Nav + `N` is the separate Reverse Repeat |
+| Mouse is on, with or without a Nav key | Precise, the slow step of [the Mouse layer](#the-mouse-layer) |
+
+Whatever it was when it went down, it is that until it comes up; the next
+press is read afresh. Fn ranks above Nav and below Lang, Sys and Mouse. So with
+Fn held first and a Nav key second, the letter keys are Fn's; with a Nav key
+first, the thumb never becomes Fn.
+
+What QWERTY does not have: Magic, More, Arcane and Repeat; the Sym and Num
+layers, for which Fn stands in; [the Sys lock](#the-sys-lock); and the second
+way into Mouse — Nav + `R` is a paste there. Sys + `T` switches Mouse on and
+`T` alone leaves it, as on Vibranium.
+
+Until QWERTY v2 (30 December 2026) the left middle thumb was a second Space
+and the right inner thumb held Sym. The layer then had no Enter, no Escape, no
+digits and no quotes at all.
 
 ## Accented characters — Compose, not Unicode
 
@@ -875,6 +944,8 @@ change shows up as a failing test.
 
 | File | What it holds |
 |---|---|
+| `qwerty.hpp` | the forty positions by what QWERTY has on them, for the two QWERTY files |
+| `test_qwerty.cpp` | the QWERTY layer and its Fn layer: both layers read from the keymap and typed, Fn as a hold and nothing else, the right inner thumb by what is on when it goes down and in every release order, the rank of Fn against Nav, Lang, Sys and Mouse, both Lang keys with all 22 characters, the exit from Mouse with precision held and a drag under way, the way back to Vibranium, and the default layer after a power cycle |
 | `events.hpp` | the fixture: the real layers on QMK's test matrix, and every report QMK sends |
 | `test_sym.cpp` | the Sym layer: the nine rows of the SYM design note, the whole layout, release order, a Sym hold against a tapped Space |
 | `test_events.cpp` | the base layer and the adaptive keys |
@@ -979,7 +1050,7 @@ one: move the cable to the other half and repeat from step 2.
 
 ## Tools
 
-- **`layers.html`** — all eight layers drawn in physical column order, with the
+- **`layers.html`** — all nine layers drawn in physical column order, with the
   adaptive-key, accent and chord tables. Self-contained; open it in any browser.
   Generated: `python3 gen-layers.py` rewrites it from `keymap.c`, and
   `python3 gen-layers.py --check` exits 1 if it is stale.

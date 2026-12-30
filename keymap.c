@@ -4,19 +4,29 @@
 // Default layers (_BASE, _QWERTY) must stay below all momentary layers:
 // the default layer is looked up at its bit position, so a high default
 // layer shadows every layer beneath it.
+//
+// _QFN is the Fn layer of QWERTY and of nothing else. It sits where it does
+// for its rank: above _NAV, and below _LANG, _SYS and _MOUSE -- the rank
+// _SYM had on QWERTY while QWERTY's right inner thumb still held that.
 enum layers {
     _BASE,
     _QWERTY,
     _NAV,
     _SYM,
     _NUM,
+    _QFN,
     _LANG,
     _SYS,
     _MOUSE
 };
 
+// Nine layers need a layer state wider than eight bits. QMK's default is
+// sixteen; a keyboard or a config.h that asked for LAYER_STATE_8BIT would
+// silently lose _MOUSE, the highest one.
+_Static_assert(sizeof(layer_state_t) * 8 > _MOUSE, "the layer state has no bit for _MOUSE");
+
 #define NAV     MO(_NAV)
-#define SYM     MO(_SYM)
+#define QFN     MO(_QFN)
 #define LANG    OSL(_LANG)
 #define SYS     MO(_SYS)
 #define MOUSE_TG TG(_MOUSE)
@@ -1574,7 +1584,7 @@ bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
 // QK_AREP is on the right inner thumb of _NAV and nowhere else. From the base
 // layer that thumb is the key holding _NAV, so it cannot be pressed; the key
 // is reachable only on the QWERTY route, where _NAV is opened from a separate
-// key and a transparent thumb would expose Sym. It is QMK's own Alt Repeat,
+// key and a transparent thumb would expose Fn. It is QMK's own Alt Repeat,
 // with QMK's own history and its generic alternates. Reverse Repeat above is
 // a different key with a different memory, and the two are kept apart: what
 // Alt Repeat sends never becomes a command Reverse will reverse.
@@ -1992,9 +2002,9 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
     return true;
 }
-// Only _BASE, _NAV, _SYM, _SYS and _MOUSE carry ASCII art below; open
-// layers.html in this folder for a drawn diagram of all eight layers, in
-// physical column order.
+// Only _BASE, _NAV, _SYM, _SYS, _MOUSE, _QWERTY and _QFN carry ASCII art
+// below; open layers.html in this folder for a drawn diagram of all nine
+// layers, in physical column order.
 //
 // Reading the arrays: rows 0 and 1 run  L[pinky ring mid index inner extra]
 // then R[extra inner index mid ring pinky];  row 2 drops the extra keys;
@@ -2047,7 +2057,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * - Reverse sends the opposite of the last movement, for nine pairs only.
      * - The right inner thumb is the key holding this layer, so its entry
      *   here is only ever reached from QWERTY, whose Nav keys are elsewhere:
-     *   there it stays Alt Repeat, as it was, instead of exposing Sym.
+     *   there it stays Alt Repeat, as it was, instead of exposing Fn.
      */
     [_NAV] = LAYOUT_split_3x5_3_ex2(
         CUT,     UNDO,    COPY,    PASTE,   SAVE,    _______,     _______, KC_PGUP, KC_HOME, KC_UP,   KC_END,  KC_BSPC,
@@ -2155,7 +2165,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * Precise is the Repeat/Nav thumb, held: the pointer and the wheel move
      * by 1 for as long as it is down (see MS_ACL0 in process_record_user).
      * While this layer is on it replaces Repeat and Nav on that thumb, and
-     * on QWERTY the Sym hold and Alt Repeat; they are back when it is left.
+     * on QWERTY the Fn hold and Alt Repeat; they are back when it is left.
      *
      * The right hand is laid out like _NAV: the pointer where the arrows are,
      * the wheel where Page Up, Page Down, Home and End are. Until MOUSE v1.1
@@ -2174,12 +2184,52 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                       _______, _______, _______,  MS_ACL0, _______, _______
     ),
     /*
-     * Layer 7 — QWERTY rescue
+     * Layer 1 — QWERTY, for a guest and as a fallback   (Sys + G; persistent)   QWERTY v2
+     *
+     *   Q W E R T   ||   Y U I O P
+     *   A S D F G   ||   H J K L ;
+     *   Z X C V B   ||   N M , . /
+     *
+     *   extra cols   Lang / Sys           ||   Nav / Sys
+     *   thumbs       CapsWord  Lang  Nav  ||   Fn  Space  Bspc
+     *
+     * Sys + M -- the E of this layer -- goes back to Vibranium.
+     *
+     * Lang is there twice and is the same one-shot key both times; so is
+     * Nav. Fn, the right inner thumb, holds _QFN below and does nothing
+     * else: no tap, no toggle. With either Nav held that thumb is Alt Repeat
+     * (_NAV has it), and with Mouse on it is Precise.
+     *
+     * Until QWERTY v2 the left middle thumb was a second Space and the right
+     * inner thumb held _SYM, which this layer no longer reaches.
      */
     [_QWERTY] = LAYOUT_split_3x5_3_ex2(
         KC_Q,    KC_W,    KC_E,    KC_R,    KC_T,    LANG,        NAV,     KC_Y,    KC_U,    KC_I,    KC_O,    KC_P,
         KC_A,    KC_S,    KC_D,    KC_F,    KC_G,    SYS,         SYS,     KC_H,    KC_J,    KC_K,    KC_L,    KC_SCLN,
         KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,                            KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH,
-                                      CW_TOGG,     KC_SPC,  NAV,     SYM,    KC_SPC,  KC_BSPC
+                                      CW_TOGG,     LANG,    NAV,     QFN,    KC_SPC,  KC_BSPC
+    ),
+
+    /*
+     * Layer 5 — Fn, of QWERTY only     (hold the right inner thumb)     QWERTY v2
+     *
+     *   1    2    3    4    5     ||   6    7    8    9    0
+     *   !    @    #    $    %     ||   ^    &    *    (    )
+     *   Esc  Tab  `    -    =     ||   [    ]    \    '    Enter
+     *
+     *   extra cols and all six thumbs: transparent
+     *
+     * What QWERTY's thirty letter keys cannot type. The digits are where a
+     * full keyboard has them, and their shifted marks one row below: those
+     * ten are typed outright and need no Shift. The bottom row holds the keys
+     * a 40-key board has no room for.
+     *
+     * Enter is here and nowhere else on QWERTY.
+     */
+    [_QFN] = LAYOUT_split_3x5_3_ex2(
+        KC_1,    KC_2,    KC_3,    KC_4,    KC_5,    _______,     _______, KC_6,    KC_7,    KC_8,    KC_9,    KC_0,
+        S(KC_1), S(KC_2), S(KC_3), S(KC_4), S(KC_5), _______,     _______, S(KC_6), S(KC_7), S(KC_8), S(KC_9), S(KC_0),
+        KC_ESC,  KC_TAB,  KC_GRV,  KC_MINS, KC_EQL,                        KC_LBRC, KC_RBRC, KC_BSLS, KC_QUOT, KC_ENT,
+                                      _______, _______, _______,     _______, _______, _______
     )
 };

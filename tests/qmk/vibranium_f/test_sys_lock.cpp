@@ -375,8 +375,11 @@ TEST_F(SysLock, with_mouse_on_the_gesture_does_not_lock) {
     EXPECT_FALSE(vib_layer_on("MOUSE")) << trace();
 }
 
-// QWERTY has no Arcane and Space is no layer key there. Its Sym key is the
-// right inner thumb; held, with the key where Arcane would be: a space.
+// QWERTY has no Arcane and Space is no layer key there. The key where Arcane
+// would be is a Lang key (QWERTY v2; a second Space until then), and the
+// right inner thumb holds QWERTY's Fn layer. Neither thumb held with that key
+// locks anything: the space is the Space thumb's own, and the q at the end
+// uses up the Lang that was tapped.
 TEST_F(SysLock, in_qwerty_there_is_no_lock) {
     under("Sys", "g");
     ASSERT_TRUE(vib_default_layer_is("QWERTY")) << trace();
@@ -391,8 +394,9 @@ TEST_F(SysLock, in_qwerty_there_is_no_lock) {
     settled("Arcane");
     up("Space", 300);
     EXPECT_FALSE(sys_on()) << trace();
+    settled("x");
 
-    EXPECT_EQ(text(), "   ") << trace();
+    EXPECT_EQ(text(), " q") << trace();
     EXPECT_EQ(extras(), "") << trace();
 
     under("Sys", "m");
